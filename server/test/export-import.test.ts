@@ -617,6 +617,42 @@ describe('import access', () => {
     const card = await harness.db.card.findFirst({ where: { board_id: board.id } });
     expect(card?.title).toBe('From a file');
   });
+
+  it('honours the format the upload names, instead of guessing from the file', async () => {
+    // The dialog sends `?format=trello` when the reader picks Trello. Naming the
+    // parser must change the outcome: the same Klui payload read as a Trello
+    // export has no lists, so it is refused rather than silently inferred.
+    const c = harness.client();
+    await owner(c);
+    const { board } = await newBoard(c, 'Wrong parser');
+    const boundary = 'klui-test-boundary';
+    const payload = JSON.stringify({
+      schema: 'klui.export/v2',
+      columns: [{ id: 'col_a', name: 'Only', position: 1024 }],
+      cards: [{ id: 'crd_a', column_id: 'col_a', title: 'From a file' }],
+    });
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="board.json"',
+      'Content-Type: application/json',
+      '',
+      payload,
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+    const response = await harness.app.inject({
+      method: 'POST',
+      url: `/api/v1/boards/${board.id}/import?format=trello`,
+      headers: {
+        ...c.headers({ 'content-type': `multipart/form-data; boundary=${boundary}` }),
+        'content-length': String(Buffer.byteLength(body)),
+      },
+      payload: body,
+    });
+    expect(response.statusCode).toBe(400);
+    expect((response.json() as { error: { code: string } }).error.code).toBe('unsupported_schema');
+    expect(await harness.db.card.count({ where: { board_id: board.id } })).toBe(0);
+  });
 });
 
 describe('the import and export buckets', () => {

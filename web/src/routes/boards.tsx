@@ -476,7 +476,10 @@ function ImportBoardDialog({ onClose }: { onClose: () => void }) {
     mutationFn: async (chosen: File) => {
       const board = await api.createBoard({ name: boardNameFromFile(chosen) });
       try {
-        await api.importBoard(board.id, chosen);
+        // The source is sent, not decorative: `trello` names the parser, and
+        // leaving it off lets the server infer a Klui export. Sending nothing
+        // for `klui` keeps both v2 and v1 imports working.
+        await api.importBoard(board.id, chosen, source === 'trello' ? 'trello' : undefined);
       } catch (cause) {
         // The board exists now: name it, so the reader is not left with an
         // orphan they never asked for and cannot find.

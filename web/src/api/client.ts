@@ -65,6 +65,27 @@ function csrfToken(): string | null {
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
+/**
+ * A body that is not JSON is a proxy or a proxy error page, not a payload.
+ *
+ * `JSON.parse` on `text/html` throws a bare `SyntaxError` that every mutation's
+ * `onError` receives as if the request had succeeded and the server had answered
+ * nonsense. Turning it into an `ApiError` keeps one error type in the app, and
+ * the status is the useful part: 502 says "the proxy is down", not "bug".
+ */
+function parseBody(text: string, status: number): unknown {
+  if (text === '') return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw new ApiError(status, {
+      code: 'invalid_response',
+      message: 'The server did not answer with JSON.',
+      hint: null,
+    });
+  }
+}
+
 async function request<T>(
   method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   path: string,
@@ -85,7 +106,7 @@ async function request<T>(
   if (response.status === 204) return undefined as T;
 
   const text = await response.text();
-  const parsed: unknown = text === '' ? null : JSON.parse(text);
+  const parsed = parseBody(text, response.status);
 
   if (!response.ok) {
     const envelope = parsed as { error?: ApiErrorBody } | null;
@@ -111,7 +132,7 @@ async function requestFile<T>(path: string, file: File): Promise<T> {
     body: form,
   });
   const text = await response.text();
-  const parsed: unknown = text === '' ? null : JSON.parse(text);
+  const parsed = parseBody(text, response.status);
   if (!response.ok) {
     const envelope = parsed as { error?: ApiErrorBody } | null;
     throw new ApiError(
@@ -156,6 +177,14 @@ export type ImportResult = {
   dropped: Record<string, number>;
   warnings: string[];
 };
+
+/**
+ * The formats the import endpoint accepts. `v2` and `v1` are Klui exports; the
+ * server infers which one from the file when the client names nothing, so the
+ * dialog only ever sends `trello` — the one a reader must state because a Trello
+ * board and a Klui board are both JSON objects.
+ */
+export type ImportFormat = 'v2' | 'v1' | 'trello';
 
 export const api = {
   branding: () => request<Branding>('GET', '/branding'),
@@ -358,9 +387,9 @@ export const api = {
     }),
   summary: (boardId: string) => request<BoardSummary>('GET', `/boards/${boardId}/summary`),
 
-  importBoard: (boardId: string, file: File) =>
+  importBoard: (boardId: string, file: File, format?: ImportFormat) =>
     requestFile<{ job_id: string; status: string; replayed: boolean; result: ImportResult }>(
-      `/boards/${boardId}/import`,
+      `/boards/${boardId}/import${format === undefined ? '' : `?format=${format}`}`,
       file,
     ),
 
