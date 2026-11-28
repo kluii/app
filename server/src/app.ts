@@ -75,6 +75,23 @@ export type AppContext = {
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9-]{8,64}$/;
 
+/**
+ * The origin a browser must send, derived from `KLUI_PUBLIC_URL`.
+ *
+ * Returns null when the variable is unset or unparseable, which keeps the check
+ * off rather than closed: a misconfigured instance must still be usable from
+ * localhost, and the CSRF token check above is the primary guard.
+ */
+function originOf(publicUrl: string | null): string | null {
+  if (publicUrl === null) return null;
+  try {
+    const url = new URL(publicUrl);
+    return url.origin === 'null' ? null : url.origin;
+  } catch {
+    return null;
+  }
+}
+
 /** Accept X-Request-Id only when it is safe to echo, else generate (docs/architecture.md §4). */
 function resolveRequestId(header: string | string[] | undefined): string {
   const candidate = Array.isArray(header) ? header[0] : header;
@@ -187,7 +204,10 @@ export function buildApp(context: AppContext): FastifyInstance {
       });
     }
     const origin = request.headers.origin;
-    if (origin && context.env.KLUI_PUBLIC_URL && !origin.startsWith(context.env.KLUI_PUBLIC_URL)) {
+    // Exact origin, never a prefix: `https://boards.example.com.attacker.net`
+    // starts with `https://boards.example.com` and would pass a `startsWith`.
+    const publicOrigin = originOf(context.env.KLUI_PUBLIC_URL);
+    if (origin !== undefined && publicOrigin !== null && origin !== publicOrigin) {
       throw new AppError('forbidden_origin', {
         message: 'The request came from an unexpected origin.',
         hint: null,

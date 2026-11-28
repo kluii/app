@@ -60,4 +60,19 @@ describe('the CSRF origin check', () => {
     );
     expect(response.statusCode).toBe(201);
   });
+
+  it('refuses an origin that only starts with the public one', async () => {
+    // `http://localhost:8099.attacker.example` starts with `http://localhost:8099`
+    // and a prefix test would let it through. The check compares origins whole.
+    const c: TestClient = harness.client();
+    await c.signup(`origin-prefix-${c.suffix}`);
+    const response = await c.request(
+      'POST',
+      '/api/v1/boards',
+      { name: 'From the neighbour' },
+      { origin: 'http://localhost:8099.attacker.example' },
+    );
+    expect(response.statusCode).toBe(403);
+    expect((response.json() as { error: { code: string } }).error.code).toBe('forbidden_origin');
+  });
 });
