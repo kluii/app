@@ -6,9 +6,9 @@ import { failureMessage } from '../../lib/api-error';
 import type { BoardState, Caller, Card } from '../../api/types';
 import { t } from '../../i18n';
 import { formatDate } from '../../lib/format';
+import { atUsername } from '../../lib/username';
 import { Button } from '../ui/button';
 import { Dialog } from '../ui/dialog';
-import { CardThread } from './card-thread';
 import { TagChip } from './tag-chip';
 import { useToggleDone } from './use-toggle-done';
 
@@ -34,7 +34,9 @@ export function CardDisplayModal({
   const done = useToggleDone(boardId);
   const closeRef = useRef<HTMLButtonElement>(null);
 
-  const assignee = card.assignee?.username ?? card.assignee_label;
+  const assignee = card.assignee
+    ? atUsername(card.assignee.username)
+    : (card.assignee_label ?? null);
   const due = card.due_at ? formatDate(card.due_at) : null;
 
   return (
@@ -43,7 +45,7 @@ export function CardDisplayModal({
       onClose={onClose}
       initialFocus={closeRef}
       title={card.title}
-      description={due ? t('board.card.dueOn', { date: due }) : undefined}
+      wide
       footer={
         <>
           {caller.can_write && (caller.actor_kind !== 'anon' || card.mine) ? (
@@ -55,8 +57,8 @@ export function CardDisplayModal({
               {card.done ? t('board.card.reopen') : t('board.card.done')}
             </Button>
           ) : null}
-          {/* Read first: the panel opens on the way out, never in the comment
-              box, so a keyboard user is not dropped into a composer (K2-15). */}
+          {/* Read first: the panel opens on the way out, so a keyboard user
+              lands on the action that closes it, never mid-content. */}
           <Button ref={closeRef} variant="ghost" onClick={onClose}>
             {t('common.action.close')}
           </Button>
@@ -70,17 +72,14 @@ export function CardDisplayModal({
     >
       <div className="flex flex-col gap-4">
         {card.done ? (
-          <p className="flex items-center gap-1.5 text-body-sm text-ink-muted">
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded-sm bg-ink text-primary-foreground">
+          <p className="flex items-center gap-2 text-body-sm text-ink-muted">
+            <span className="inline-flex h-4 w-4 items-center justify-center rounded-key bg-ink text-primary-foreground">
+              {/* The filled tick is the one icon that keeps a 2 stroke: at 12 px
+                  inside a filled pastille, 1.5 disappears (card-row.tsx says
+                  the same of the card's tick). */}
               <Check aria-hidden className="h-3 w-3" strokeWidth={2} />
             </span>
             {t('board.card.done')}
-          </p>
-        ) : null}
-
-        {card.actor_label ? (
-          <p className="text-body-sm text-ink-subtle">
-            {t('board.card.by', { label: card.actor_label })}
           </p>
         ) : null}
 
@@ -91,7 +90,7 @@ export function CardDisplayModal({
         )}
 
         {card.tags.length > 0 ? (
-          <ul className="flex flex-wrap gap-1.5">
+          <ul className="flex flex-wrap gap-1">
             {card.tags.map((tag) => (
               <li key={tag.name}>
                 <TagChip tag={tag} />
@@ -100,7 +99,7 @@ export function CardDisplayModal({
           </ul>
         ) : null}
 
-        <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-1.5 text-body-sm">
+        <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-2 text-body-sm">
           <dt className="text-ink-muted">{t('board.card.assignee')}</dt>
           <dd className={assignee ? 'text-ink' : 'text-ink-subtle'}>
             {assignee ?? t('board.card.unassigned')}
@@ -110,7 +109,12 @@ export function CardDisplayModal({
             {due ?? t('board.card.noDue')}
           </dd>
           <dt className="text-ink-muted">{t('board.card.created')}</dt>
-          <dd className="font-mono text-ink-subtle">{formatDate(card.created_at)}</dd>
+          <dd className="font-mono text-ink-subtle">
+            {/* The author rides the date it wrote: one fact, one line, no
+                separate paragraph saying it again (brief §4.3). */}
+            {formatDate(card.created_at)}
+            {card.actor_label ? ` · ${t('board.card.by', { label: card.actor_label })}` : null}
+          </dd>
         </dl>
 
         {done.isError ? (
@@ -118,8 +122,6 @@ export function CardDisplayModal({
             {errorMessage(done.error)}
           </p>
         ) : null}
-
-        <CardThread cardId={card.id} caller={caller} />
       </div>
     </Dialog>
   );

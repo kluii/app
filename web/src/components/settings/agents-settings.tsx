@@ -19,6 +19,7 @@ import { formatDay, relativeUnit } from '../../lib/format';
 import { queryKeys } from '../../lib/query-client';
 import { Button } from '../ui/button';
 import { Chip } from '../ui/chip';
+import { EmptySlot } from '../ui/empty-slot';
 import { Field } from '../ui/field';
 import { Input, Select } from '../ui/input';
 import { useToast } from '../ui/toast';
@@ -101,7 +102,7 @@ export function AgentsSettings() {
       data-testid="settings-agents"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id="settings-agents-title" className="text-h2">
+        <h2 id="settings-agents-title" className="font-display text-h2">
           {t('settings.agents.title')}
         </h2>
         {created === null && !creating ? (
@@ -120,7 +121,7 @@ export function AgentsSettings() {
 
       {creating ? (
         <form
-          className="flex flex-col gap-3 rounded-md border border-border p-4"
+          className="flex flex-col gap-3 rounded-sm border border-border bg-surface p-4"
           onSubmit={(event) => {
             event.preventDefault();
             create.mutate();
@@ -219,7 +220,7 @@ export function AgentsSettings() {
 
       {created ? (
         <div
-          className="flex flex-col gap-2 rounded-md border border-border bg-surface-2 p-3"
+          className="flex flex-col gap-2 rounded-sm border border-border bg-surface p-4"
           data-testid="agent-key-once"
         >
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -248,11 +249,12 @@ export function AgentsSettings() {
               data-testid="agent-key-value"
             />
             <Button
-              variant="secondary"
+              size="sm"
+              variant="ghost"
               onClick={() => void copy(created.key)}
               data-testid="agent-key-copy"
             >
-              <Copy aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+              <Copy aria-hidden className="h-4 w-4" strokeWidth={1.5} />
               {t('settings.agents.copy')}
             </Button>
           </div>
@@ -272,12 +274,10 @@ export function AgentsSettings() {
             </Button>
           </div>
         ) : items.length === 0 ? (
-          <div className="flex flex-col items-center gap-1 rounded-md border border-border px-4 py-6 text-center">
-            <h4 className="text-h3">{t('settings.agents.empty.title')}</h4>
-            <p className="max-w-80 text-body-sm text-ink-muted">
-              {t('settings.agents.empty.body')}
-            </p>
-          </div>
+          <EmptySlot
+            title={t('settings.agents.empty.title')}
+            body={t('settings.agents.empty.body')}
+          />
         ) : (
           <ul className="flex flex-col divide-y divide-border">
             {items.map((key) => (
@@ -347,7 +347,7 @@ function AgentKeyRow({
         <Chip>{t(`settings.agents.status.${status}`)}</Chip>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1">
         <Chip>{t(`settings.agents.scope.${agentKey.scope}Short`)}</Chip>
         {agentKey.board_name === null ? null : (
           <Chip className="min-w-0 max-w-full">

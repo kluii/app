@@ -22,7 +22,7 @@ export type MenuTriggerProps = {
 };
 
 const ITEM =
-  'flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-body-sm text-ink hover:bg-surface-2';
+  'flex h-8 w-full items-center gap-2 rounded-key px-2 text-left text-body-sm text-ink hover:bg-surface-muted';
 
 /**
  * A menu is a list of actions, not a navigation bar: `role="menu"` with items
@@ -115,7 +115,7 @@ export function DropdownMenu({
         labelledBy={id}
         anchor={triggerRef}
         align={align}
-        className={cn('min-w-56 p-1', align === 'end' ? 'ml-auto' : '', panelClassName)}
+        className={cn('min-w-56', align === 'end' ? 'ml-auto' : '', panelClassName)}
       >
         <ul role="menu" id={id} aria-label={label} ref={menuRef} onKeyDown={onKeyDown}>
           {children}
@@ -142,9 +142,7 @@ export function DropdownSeparator() {
 export function DropdownGroup({ label, children }: { label: string; children: ReactNode }) {
   return (
     <li role="none">
-      <span className="block px-2 pb-1 pt-1 text-label uppercase tracking-caps text-ink-subtle">
-        {label}
-      </span>
+      <span className="block px-2 pt-2 pb-1 text-label text-ink-subtle">{label}</span>
       <ul role="group" aria-label={label}>
         {children}
       </ul>
@@ -177,7 +175,9 @@ export function DropdownItem({
         data-testid={testId}
         className={cn(ITEM, tone === 'danger' ? 'text-danger' : 'text-ink')}
       >
-        {icon}
+        {icon ? (
+          <span className="flex h-4 w-4 shrink-0 items-center justify-center">{icon}</span>
+        ) : null}
         <span className="flex-1 truncate">{children}</span>
         {trailing === undefined ? null : (
           <span className="font-mono text-mono-sm text-ink-subtle">{trailing}</span>
@@ -187,14 +187,19 @@ export function DropdownItem({
   );
 }
 
-/** One of a small set: `aria-checked`, a tick, and no radio group markup needed. */
+/**
+ * One of a small set: `aria-checked`, a tick, and no radio group markup needed.
+ * `icon` sits in a fixed 16 px column before the label, like an item's.
+ */
 export function DropdownCheckItem({
   checked,
   onSelect,
+  icon,
   children,
 }: {
   checked: boolean;
   onSelect: () => void;
+  icon?: ReactNode;
   children: ReactNode;
 }) {
   return (
@@ -206,8 +211,11 @@ export function DropdownCheckItem({
         onClick={onSelect}
         className={cn(ITEM, checked ? 'text-ink' : 'text-ink-muted')}
       >
+        {icon ? (
+          <span className="flex h-4 w-4 shrink-0 items-center justify-center">{icon}</span>
+        ) : null}
         <span className="flex-1 truncate">{children}</span>
-        {checked ? <Check aria-hidden className="h-4 w-4" strokeWidth={1.75} /> : null}
+        {checked ? <Check aria-hidden className="h-4 w-4" strokeWidth={1.5} /> : null}
       </button>
     </li>
   );

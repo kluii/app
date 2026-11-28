@@ -102,7 +102,7 @@ export function NotificationBell() {
         {unread > 0 ? (
           <span
             data-testid="notification-unread-badge"
-            className="absolute -right-0.5 -top-0.5 min-w-[16px] rounded-full bg-accent px-1 text-center font-mono text-[10px] leading-4 text-accent-ink"
+            className="absolute -right-0.5 -top-0.5 h-4 min-w-4 rounded-key bg-primary px-1 text-center font-mono text-mono-sm leading-4 tabular-nums text-primary-foreground"
           >
             {unread > 99 ? '99+' : String(unread)}
           </span>
@@ -113,7 +113,7 @@ export function NotificationBell() {
         <div
           role="dialog"
           aria-label={t('notifications.title')}
-          className="absolute right-0 top-10 z-50 w-80 rounded-md border border-border bg-surface shadow-sm"
+          className="reveal-menu absolute right-0 top-11 z-50 w-80 rounded-sm border border-border-strong bg-surface-raised shadow-[var(--shadow-overlay)]"
         >
           <div className="flex items-center justify-between border-b border-border px-3 py-2">
             <span className="text-label font-medium text-ink">{t('notifications.title')}</span>
@@ -137,7 +137,7 @@ export function NotificationBell() {
               items.map((item) => (
                 <div
                   key={item.id}
-                  className={`flex items-start justify-between gap-2 px-3 py-2.5 text-body-sm ${
+                  className={`flex items-start justify-between gap-2 px-3 py-2 text-body-sm ${
                     item.read_at === null ? 'bg-surface-2' : ''
                   }`}
                 >

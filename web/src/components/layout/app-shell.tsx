@@ -18,8 +18,9 @@ import { NotificationBell } from './notification-bell';
  */
 export function AppShell({ children, actions }: { children?: ReactNode; actions?: ReactNode }) {
   const { theme } = useTheme();
-  // A board is a fixed frame: its rail scrolls, the page does not. Every other
-  // screen is a document and keeps scrolling normally.
+  // Only the header's hairline depends on the route: on a board the bar carries
+  // the page's one rule under itself, so the shell drops its own there. Every
+  // page — the board included — is a document: the content scrolls the page.
   const onBoard = useRouterState({
     select: (state) => /^\/boards\/[^/]+$/.test(state.location.pathname),
   });
@@ -44,23 +45,24 @@ export function AppShell({ children, actions }: { children?: ReactNode; actions?
   }, [branding.data]);
 
   return (
-    <div
-      className={cn(
-        'flex flex-col bg-canvas text-ink',
-        onBoard ? 'h-dvh overflow-hidden' : 'min-h-dvh',
-      )}
-    >
+    <div className="flex min-h-dvh flex-col bg-canvas text-ink">
       {/* The first Tab stop is a way past the header, every page (K2-15). */}
       <a
         href="#main-content"
-        className="sr-only rounded-sm border border-border bg-surface px-3 py-1.5 text-body-sm text-ink focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50"
+        className="sr-only rounded-sm border border-border bg-surface px-3 py-2 text-body-sm text-ink focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50"
       >
         {t('common.action.skipToContent')}
       </a>
 
+      {/* 56 px, 24 of padding, canvas ground. The board carries its own
+          hairline under its bar, so the shell drops its own there: one rule,
+          not two. The header is in the flow, so it scrolls away with the page. */}
       <header
         data-app-chrome="true"
-        className="flex h-14 items-center justify-between border-b border-border px-4"
+        className={cn(
+          'flex h-14 items-center justify-between border-b border-border bg-canvas px-6',
+          onBoard && 'border-b-0',
+        )}
       >
         <div className="flex items-center gap-3">
           <Link
@@ -71,12 +73,12 @@ export function AppShell({ children, actions }: { children?: ReactNode; actions?
             <img
               src={branding.data?.logo_url ?? (theme === 'dark' ? whiteLogo : blackLogo)}
               alt={branding.data?.instance_name ?? t('common.app.name')}
-              className="h-7 w-auto sm:h-8"
+              className="h-6 w-auto"
             />
           </Link>
           {actions}
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-2">
           {me.data ? (
             <>
               <NotificationBell />
@@ -86,14 +88,7 @@ export function AppShell({ children, actions }: { children?: ReactNode; actions?
         </div>
       </header>
 
-      <main
-        id="main-content"
-        tabIndex={-1}
-        className={cn(
-          'min-h-0 flex-1 focus:outline-none',
-          onBoard ? 'overflow-hidden' : 'overflow-y-auto',
-        )}
-      >
+      <main id="main-content" tabIndex={-1} className="focus:outline-none">
         {children ?? <Outlet />}
       </main>
     </div>

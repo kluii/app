@@ -10,6 +10,8 @@ import { Field } from '../components/ui/field';
 import { Input, Select, Textarea } from '../components/ui/input';
 import { Separator } from '../components/ui/separator';
 import { Spinner } from '../components/ui/spinner';
+import { Switch } from '../components/ui/switch';
+import { EmptySlot } from '../components/ui/empty-slot';
 import { TagChip } from '../components/board/tag-chip';
 import { useToast } from '../components/ui/toast';
 import { Tooltip } from '../components/ui/tooltip';
@@ -44,7 +46,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function Cell({ state, children }: { state: State; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-2 rounded-md border border-border p-3">
+    <div className="flex flex-col gap-2 rounded-sm border border-border p-3">
       <span className="font-mono text-mono-sm text-ink-subtle">{stateLabel(state)}</span>
       <div className="flex min-h-9 items-center">{children}</div>
     </div>
@@ -54,6 +56,8 @@ function Cell({ state, children }: { state: State; children: ReactNode }) {
 function StyleguidePage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [switchOff, setSwitchOff] = useState(false);
+  const [switchOn, setSwitchOn] = useState(true);
   const toast = useToast();
   // A tag colour is user data; the specimen reads the token so this page holds
   // no colour literal (DESIGN.md §15).
@@ -165,11 +169,44 @@ function StyleguidePage() {
         <Cell state="default">
           <Checkbox id="sg-checked" label={t('styleguide.value')} defaultChecked />
         </Cell>
+        <Cell state="default">
+          <Checkbox id="sg-indeterminate" label={t('styleguide.value')} indeterminate />
+        </Cell>
         <Cell state="focus">
           <Checkbox id="sg-focus" label={t('styleguide.value')} autoFocus />
         </Cell>
         <Cell state="disabled">
           <Checkbox id="sg-disabled" label={t('styleguide.value')} disabled />
+        </Cell>
+      </Section>
+
+      <Separator />
+
+      <Section title={t('styleguide.section.switch')}>
+        <Cell state="default">
+          <Switch
+            aria-label={t('styleguide.value')}
+            checked={switchOff}
+            onCheckedChange={setSwitchOff}
+          />
+        </Cell>
+        <Cell state="default">
+          <Switch
+            aria-label={t('styleguide.value')}
+            checked={switchOn}
+            onCheckedChange={setSwitchOn}
+          />
+        </Cell>
+        <Cell state="focus">
+          <Switch
+            aria-label={t('styleguide.value')}
+            checked={switchOn}
+            onCheckedChange={setSwitchOn}
+            autoFocus
+          />
+        </Cell>
+        <Cell state="disabled">
+          <Switch aria-label={t('styleguide.value')} checked disabled onCheckedChange={() => {}} />
         </Cell>
       </Section>
 
@@ -187,6 +224,46 @@ function StyleguidePage() {
         </Cell>
         <Cell state="default">
           <TagChip tag={{ name: t('styleguide.tag'), color: null }} />
+        </Cell>
+      </Section>
+
+      <Separator />
+
+      <Section title={t('styleguide.section.plate')}>
+        <Cell state="default">
+          {/* The held card: lifted by the keyboard or dragged, it is printed on
+              the plate — the scope keeps its tag and date legible, and the
+              dashed ring marks the slot it came from. */}
+          <div className="w-full">
+            <div className="card-plate w-card rounded-key border border-plate bg-plate p-3 text-plate-ink shadow-[var(--shadow-overlay)] outline-2 outline-dashed outline-focus outline-offset-2">
+              <p className="line-clamp-3 text-body-sm font-medium">{t('styleguide.value')}</p>
+              <span className="mt-2 flex flex-wrap gap-1">
+                <TagChip tag={{ name: t('styleguide.tag'), color: tagColour }} />
+                <TagChip tag={{ name: t('styleguide.tag'), color: null }} />
+              </span>
+            </div>
+          </div>
+        </Cell>
+        <Cell state="default">
+          <EmptySlot
+            className="w-full"
+            title={t('styleguide.value')}
+            body={t('styleguide.intro')}
+          />
+        </Cell>
+        <Cell state="default">
+          <TagChip tag={{ name: t('styleguide.tag'), color: tagColour }} />
+          <TagChip tag={{ name: t('styleguide.tag'), color: null }} />
+        </Cell>
+        <Cell state="default">
+          <div className="flex w-full flex-col gap-2 rounded-sm border border-border bg-surface p-4">
+            <span className="font-mono text-mono-sm text-ink-subtle">
+              {t('styleguide.section.code')}
+            </span>
+            <pre className="overflow-x-auto whitespace-pre font-mono text-mono text-ink">
+              <code>{t('styleguide.value')}</code>
+            </pre>
+          </div>
         </Cell>
       </Section>
 

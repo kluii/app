@@ -56,7 +56,7 @@ function SignupPage() {
 
   return (
     <AuthPage>
-      <h1 className="font-display text-display">{t('auth.signUp.title')}</h1>
+      <h1 className="font-display text-h1">{t('auth.signUp.title')}</h1>
       <p className="mt-2 text-body-sm text-ink-muted">{t('auth.signUp.subtitle')}</p>
 
       <form className="mt-8 flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
@@ -105,13 +105,13 @@ function SignupPage() {
             onChange={(event) => setPassword(event.target.value)}
           />
         </Field>
-        <Button type="submit" variant="primary" size="lg" loading={pending} className="mt-2 w-full">
+        <Button type="submit" variant="primary" loading={pending} className="mt-2 h-10 w-full">
           {t('auth.signUp.submit')}
         </Button>
       </form>
 
       <p className="mt-6 text-center text-body-sm text-ink-muted">
-        <Link to="/login" className="text-ink underline-offset-4 hover:underline">
+        <Link to="/login" className="text-ink underline underline-offset-4">
           {t('auth.signUp.toSignIn')}
         </Link>
       </p>
