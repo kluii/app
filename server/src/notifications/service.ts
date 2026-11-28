@@ -234,6 +234,10 @@ export async function deliverNotificationWebhook(
       // Discord reads `content` + `username`, Slack reads `text`.
       body: JSON.stringify({ content: text, text, username: 'Klui' }),
       signal: AbortSignal.timeout(5_000),
+      // A public host that answers 302 to an internal address would walk past
+      // `assertPublicWebhookUrl`, which reads the URL and not the hop after it.
+      // A redirect is a failed delivery, never followed.
+      redirect: 'manual',
     });
     if (response.ok) {
       if (pref.failures > 0) {

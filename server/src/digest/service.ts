@@ -288,6 +288,9 @@ export async function deliverDigest(input: {
         // Discord reads `content`, Slack reads `text`: one payload, both clients.
         body: JSON.stringify({ content: digest.text, text: digest.text, username: 'Klui' }),
         signal: AbortSignal.timeout(5_000),
+        // Same rule as the notification webhook: the guard reads the URL, so a
+        // redirect is the one hop it cannot see. Refuse it.
+        redirect: 'manual',
       });
       if (!response.ok) return { ok: false, error: `webhook answered ${response.status}` };
       sent.push('webhook');
