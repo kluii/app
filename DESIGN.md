@@ -171,7 +171,7 @@ never at a call site.
   control is `Undo2`, not a second check.
 - **Column.** `--column`, 1 px `--border`, 8 px radius, 288 wide, padding 8, cards stacked at 8, a `label` header with a mono
   count, a ghost `Add card` footer at 4 px radius.
-- **Tag chip.** 20 high, 4 px radius, `mono-sm`: `--surface-2` + `--border` when neutral, `--tag-bg` + `--tag-line` + a 2 px bar
+- **Tag chip.** 20 high, 4 px radius, `mono-sm`: a 1 px `--border` with no fill when neutral, so it reads on a card and on the raised panel alike, `--tag-bg` + `--tag-line` + a 2 px bar
   when coloured (§2.3).
 - **Dialog.** A native `<dialog>` — focus trap, `Esc`, inert background, restoration come from the platform. `--surface-raised`,
   1 px `--border-strong`, 8 px radius, 640 for the card panel (read, edit and create in one) and 560 otherwise, padding 24, `--scrim` behind, **centred** (Tailwind's

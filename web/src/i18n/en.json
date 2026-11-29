@@ -69,7 +69,7 @@
   "board.card.clearDue": "Clear due date",
   "board.card.conflict": "This card changed while you were editing.",
   "board.card.create": "Create card",
-  "board.card.createIn": "in {column}",
+  "board.card.createIn": "In {column}",
   "board.card.created": "Created",
   "board.card.delete": "Delete card",
   "board.card.deleteBody": "The event log keeps the title, so a delete stays visible in the activity.",

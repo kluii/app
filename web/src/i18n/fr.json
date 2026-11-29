@@ -69,7 +69,7 @@
   "board.card.clearDue": "Retirer l’échéance",
   "board.card.conflict": "Cette carte a changé pendant que vous l’éditiez.",
   "board.card.create": "Créer la carte",
-  "board.card.createIn": "dans {column}",
+  "board.card.createIn": "Dans {column}",
   "board.card.created": "Créée",
   "board.card.delete": "Supprimer la carte",
   "board.card.deleteBody": "Le journal des événements conserve le titre : une suppression reste visible dans l’activité.",

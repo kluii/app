@@ -49,8 +49,19 @@ function useAutosize(ref: RefObject<HTMLTextAreaElement | null>, value: string, 
   useLayoutEffect(() => {
     const element = ref.current;
     if (!element || !active) return;
-    element.style.height = 'auto';
-    element.style.height = `${element.scrollHeight}px`;
+    // An empty field still needs one full line box: `scrollHeight` on a freshly
+    // mounted textarea is measured before the serif title's line-height lands,
+    // which clipped the placeholder to a sliver. The minimum is the computed
+    // line height, read from the element rather than guessed.
+    const fit = (): void => {
+      element.style.height = 'auto';
+      const line = Number.parseFloat(getComputedStyle(element).lineHeight);
+      const minimum = Number.isFinite(line) ? line + 4 : 0;
+      element.style.height = `${Math.max(element.scrollHeight, minimum)}px`;
+    };
+    fit();
+    // A webfont that arrives after mount changes the metrics once.
+    void document.fonts?.ready.then(fit);
   }, [ref, value, active]);
 }
 
