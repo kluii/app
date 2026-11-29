@@ -16,7 +16,7 @@ import { api, ApiError } from '../../api/client';
 import { failureMessage } from '../../lib/api-error';
 import type { BoardTag } from '../../api/types';
 import { t } from '../../i18n';
-import { normalizeTag, presetPalette } from '../../lib/tag-palette';
+import { nextTagColor, normalizeTag, presetPalette } from '../../lib/tag-palette';
 import { queryKeys } from '../../lib/query-client';
 import { Button } from '../ui/button';
 import { EmptySlot } from '../ui/empty-slot';
@@ -195,10 +195,15 @@ export function TagSettings({ boardId }: { boardId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   const create = useMutation({
-    mutationFn: (input: { name: string; color: string | null }) =>
-      // No colour chosen means no `color` field: the server gives the tag one
-      // of the presets, least-used first, rather than a neutral chip.
-      api.createTag(boardId, input.color === null ? { name: input.name } : input),
+    // No colour chosen means the board's least-used preset, picked here: the
+    // palette is the document's, so the client is the only place that can read it.
+    mutationFn: (input: { name: string; color: string | null }) => {
+      const color = input.color ?? nextTagColor(items);
+      return api.createTag(
+        boardId,
+        color === null ? { name: input.name } : { name: input.name, color },
+      );
+    },
     onSuccess: async () => {
       setNewName('');
       setNewColor(null);

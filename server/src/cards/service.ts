@@ -7,7 +7,6 @@ import type { Prisma } from '@prisma/client';
 import type { Db } from '../db.js';
 import { AppError } from '../lib/errors.js';
 import { newId } from '../lib/ids.js';
-import { tagColorPicker } from '../lib/tag-colors.js';
 import { RANK_STEP, planRank, renumberPositions } from '../lib/ranks.js';
 import { recordEvent } from '../lib/events.js';
 import { conflictIfStale } from '../lib/concurrency.js';
@@ -253,9 +252,6 @@ export async function resolveTags(
   inputs: TagInput[],
 ): Promise<void> {
   const unique = new Map(inputs.map((tag) => [tag.name.toLowerCase(), tag]));
-  // One batch, one picker: three tags created by the same write cannot share a
-  // preset while the others sit unused (server/src/lib/tag-colors.ts).
-  const nextColor = await tagColorPicker(tx, boardId);
   let position = 0;
   for (const [name, input] of unique) {
     let tag = await tx.tag.findUnique({
@@ -263,12 +259,7 @@ export async function resolveTags(
     });
     if (!tag) {
       tag = await tx.tag.create({
-        data: {
-          id: newId('tag'),
-          board_id: boardId,
-          name,
-          color: input.color === null ? null : (input.color ?? nextColor()),
-        },
+        data: { id: newId('tag'), board_id: boardId, name, color: input.color ?? null },
       });
     }
     await tx.cardTag.upsert({

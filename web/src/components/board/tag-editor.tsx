@@ -18,7 +18,7 @@ import { api } from '../../api/client';
 import { failureMessage } from '../../lib/api-error';
 import type { Tag } from '../../api/types';
 import { t } from '../../i18n';
-import { normalizeTag } from '../../lib/tag-palette';
+import { nextTagColor, normalizeTag } from '../../lib/tag-palette';
 import { queryKeys } from '../../lib/query-client';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
@@ -65,10 +65,13 @@ export function TagEditor({
   };
 
   const create = useMutation({
-    mutationFn: (input: { name: string; color: string | null }) =>
-      // No colour chosen means no `color` field: the server gives the tag one
-      // of the presets, least-used first, rather than a neutral chip.
-      api.createTag(boardId, input.color === null ? { name: input.name } : input),
+    mutationFn: (input: { name: string; color: string | null }) => {
+      const color = input.color ?? nextTagColor(boardTags);
+      return api.createTag(
+        boardId,
+        color === null ? { name: input.name } : { name: input.name, color },
+      );
+    },
     onSuccess: async (tag) => {
       setNewColor(null);
       setError(null);

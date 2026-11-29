@@ -38,21 +38,4 @@ export type BoardTagDto = TagDto & { card_count: number };
 export type CreateTagInput = z.infer<typeof createTagSchema>;
 export type PatchTagInput = z.infer<typeof patchTagSchema>;
 
-/**
- * The colours a tag is born with.
- *
- * The palette itself is `tokens.css` (`--tag-*`), which the server cannot read,
- * and the five presets the UI offers are its dark-theme values. A tag created
- * without a colour gets one of these, so a board's vocabulary is readable from
- * the first card instead of being a wall of neutral chips. A test pins the list
- * to the five the client shows.
- */
-export const TAG_PRESET_COLORS = [
-  '#38bdf8', // sky
-  '#4ade80', // green
-  '#fbbf24', // amber
-  '#f472b6', // pink
-  '#a78bfa', // violet
-] as const;
-
 export const tagIdSchema = idSchema('tag');
