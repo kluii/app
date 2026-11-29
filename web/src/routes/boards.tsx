@@ -297,11 +297,16 @@ function NewBoardDialog({
             changes what the board will contain deserves its own surface and a
             sentence, not a two-word option in a select. */}
         <div className="flex flex-col gap-1">
-          <span className="text-label font-medium text-ink-muted">{t('boards.new.template')}</span>
+          {/* The group is named by its own visible label: pointing
+              `aria-labelledby` at an option announces the group as "To do /
+              Doing / Done", which is the first choice, not the question. */}
+          <span id="board-template-label" className="text-label font-medium text-ink-muted">
+            {t('boards.new.template')}
+          </span>
           <div
             className="grid grid-cols-2 gap-2"
             role="radiogroup"
-            aria-labelledby="board-template"
+            aria-labelledby="board-template-label"
           >
             {(
               [
@@ -323,7 +328,6 @@ function NewBoardDialog({
                 key={choice.value}
                 type="button"
                 role="radio"
-                id={choice.value === 'classic' ? 'board-template' : undefined}
                 aria-checked={template === choice.value}
                 data-testid={`board-template-${choice.value}`}
                 onClick={() => setTemplate(choice.value)}

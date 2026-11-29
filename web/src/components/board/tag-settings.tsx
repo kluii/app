@@ -191,14 +191,17 @@ export function TagSettings({ boardId }: { boardId: string }) {
   });
   const refresh = useTagRefresh(boardId);
   const [newName, setNewName] = useState('');
-  const [newColor, setNewColor] = useState<string | null>(null);
+  // `undefined` means "nobody chose", `null` means "the None swatch": the first
+  // gets the board's least-used preset, the second creates the neutral chip.
+  // Collapsing them into one state made the neutral chip unreachable here.
+  const [newColor, setNewColor] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   const create = useMutation({
     // No colour chosen means the board's least-used preset, picked here: the
     // palette is the document's, so the client is the only place that can read it.
-    mutationFn: (input: { name: string; color: string | null }) => {
-      const color = input.color ?? nextTagColor(items);
+    mutationFn: (input: { name: string; color: string | null | undefined }) => {
+      const color = input.color === undefined ? nextTagColor(items) : input.color;
       return api.createTag(
         boardId,
         color === null ? { name: input.name } : { name: input.name, color },
@@ -206,7 +209,7 @@ export function TagSettings({ boardId }: { boardId: string }) {
     },
     onSuccess: async () => {
       setNewName('');
-      setNewColor(null);
+      setNewColor(undefined);
       setError(null);
       await refresh();
     },
@@ -268,7 +271,9 @@ export function TagSettings({ boardId }: { boardId: string }) {
             className="w-40 font-mono text-mono-sm"
           />
           <TagColorButton
-            color={newColor}
+            // The trigger previews the colour the create will actually use, so
+            // "no choice yet" shows the preset rather than an empty swatch.
+            color={newColor === undefined ? nextTagColor(items) : newColor}
             onChange={setNewColor}
             disabled={create.isPending}
             testId="tag-create"

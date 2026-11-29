@@ -173,3 +173,29 @@ test('the tag panel is reachable from the board itself, where the reader sees th
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(new URL(page.url()).pathname).toBe(`/boards/${boardId}`);
 });
+
+test('the None swatch on the create row makes a neutral chip, not a preset', async ({
+  page,
+  request,
+}) => {
+  const { boardId } = await openBoard(page, request, uniqueUsername('tagsnone'), ['Alpha']);
+  const panel = await openTagPanel(page, boardId);
+
+  // "None" is a choice, not the absence of one: it must reach the server as
+  // `color: null`, otherwise the client's default preset wins and the neutral
+  // chip is unreachable from this panel.
+  await panel.getByTestId('tag-create-input').fill('plain');
+  await panel.getByTestId('tag-create-trigger').click();
+  await panel.getByTestId('tag-create-none').click();
+  await panel.getByRole('button', { name: 'Create' }).click();
+  await expect(panel.getByTestId('tag-row-plain')).toBeVisible();
+
+  const row = panel.getByTestId('tag-row-plain');
+  // The neutral chip is the branch without `.tag-chip` and without `--tag`.
+  await expect(row.locator('.tag-chip')).toHaveCount(0);
+
+  const listed = (await (await request.get(`/api/v1/boards/${boardId}/tags`)).json()) as {
+    items: { name: string; color: string | null }[];
+  };
+  expect(listed.items.find((tag) => tag.name === 'plain')?.color).toBeNull();
+});
