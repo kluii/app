@@ -80,16 +80,17 @@ async function openBoard(page: Page, request: APIRequestContext, username: strin
   await expect(page.getByRole('heading', { level: 1, name: 'Filter proof' })).toBeVisible();
 }
 
-test('two filters narrow the board, and removing one chip restores the cards', async ({
+test('two filters narrow the board to a count in the button, and nothing hangs over the columns', async ({
   page,
   request,
 }) => {
   await openBoard(page, request, uniqueUsername('filter'));
 
-  // The bar carries no count any more: the rail is what says how many cards
-  // are on screen, so the test reads the rendered titles.
   const titles = page.getByTestId('board-scroll').getByTestId('card-title');
   await expect(titles).toHaveCount(4);
+
+  // Nothing is filtered yet: no count in the button, no strip over the columns.
+  await expect(page.getByTestId('filter-count')).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Filter', exact: true }).click();
   // `exact` because a card's button carries its tag names as part of its name.
@@ -98,26 +99,27 @@ test('two filters narrow the board, and removing one chip restores the cards', a
 
   // `docs` keeps two cards, `bug` one, and they do not overlap.
   await expect(titles).toHaveCount(3);
-  await expect(page.getByTestId('active-filter')).toHaveCount(2);
 
   // The column with no match explains itself instead of looking broken.
   await expect(page.getByText('No cards match the filters')).toHaveCount(1);
 
-  // The panel is light-dismiss: it has to be closed before the chips under it
-  // can be reached, which is the same gesture a person makes.
   await page.keyboard.press('Escape');
   await expect(page.getByRole('heading', { level: 2, name: 'Filter' })).toBeHidden();
 
-  await page
-    .getByTestId('active-filter')
-    .filter({ hasText: 'bug' })
-    .getByRole('button', { name: 'Dismiss' })
-    .click();
+  // The count is the whole of the filter's feedback: the button carries it, and
+  // no chip strip stands between the header and the columns.
+  await expect(page.getByTestId('filter-count')).toHaveText('2');
+  await expect(page.getByTestId('active-filter')).toHaveCount(0);
+
+  // Switching one filter off happens in the panel, where it was chosen.
+  await page.getByRole('button', { name: 'Filter 2' }).click();
+  await page.getByRole('button', { name: 'bug', exact: true }).click();
+  await page.keyboard.press('Escape');
 
   // Only the two `docs` cards are left.
   await expect(titles).toHaveCount(2);
   await expect(titles).toHaveText(['Ship the release note', 'Review the copy']);
-  await expect(page.getByTestId('active-filter')).toHaveCount(1);
+  await expect(page.getByTestId('filter-count')).toHaveText('1');
 });
 
 test('a text filter keeps the stored order and clears with one action', async ({
@@ -131,8 +133,12 @@ test('a text filter keeps the stored order and clears with one action', async ({
   await page.getByRole('textbox', { name: 'Text' }).fill('release');
   await expect(titles).toHaveCount(1);
   await expect(titles).toHaveText(['Ship the release note']);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('filter-count')).toHaveText('1');
 
+  await page.getByRole('button', { name: 'Filter 1' }).click();
   await page.getByRole('button', { name: 'Clear' }).click();
+  await page.keyboard.press('Escape');
   await expect(titles).toHaveCount(4);
-  await expect(page.getByTestId('active-filter')).toHaveCount(0);
+  await expect(page.getByTestId('filter-count')).toHaveCount(0);
 });

@@ -77,7 +77,7 @@ Engine: `@atlaskit/pragmatic-drag-and-drop`. No other drag library in the tree.
 
 - One trigger in the header action row, aligned with the other buttons. It opens a labelled panel — never three unlabelled selects.
 - Controls: **Assignee** (multi-select of members + labels), **Tags** (multi-select chips), **Text** (matches title and description, case-insensitive).
-- Active filters render as removable chips under the header, so a filtered board never looks empty for no reason.
+- The filter's only feedback is a count in the button (`filter-count`): no chip strip sits between the header and the columns, so a filtered board keeps the board's full height. A filter is switched off where it was chosen, in the panel.
 - The panel shows `{shown} of {total} cards`. An empty column under a filter says "No cards match the filters" — not "No cards".
 - Filters are view state: in the URL query so a reload keeps them, never persisted server-side, never applied to a mutation.
 - Clearing filters is one click, and `Esc` in the panel closes it without clearing.

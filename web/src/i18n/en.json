@@ -145,7 +145,6 @@
   "board.error.needCredential": "Open the link you were given, or sign in to read this board.",
   "board.error.notFound": "It does not exist, or you cannot read it.",
   "board.error.title": "This board could not be loaded",
-  "board.filter.active": "Active filters",
   "board.filter.assignees": "Assignee",
   "board.filter.clear": "Clear",
   "board.filter.count": "{shown} of {total} cards",

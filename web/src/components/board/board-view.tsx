@@ -20,14 +20,7 @@ import { useToast } from '../ui/toast';
 import { ActivityDialog } from './activity-dialog';
 import { BoardDataDialog } from './board-data-dialog';
 import { DeleteBoardDialog } from './delete-board-dialog';
-import {
-  ActiveFilters,
-  BoardFilters,
-  NO_FILTERS,
-  matches,
-  pruneFilters,
-  type Filters,
-} from './board-filters';
+import { BoardFilters, NO_FILTERS, matches, pruneFilters, type Filters } from './board-filters';
 import { CardPanel, cardFromState } from './card-panel';
 import { CardRow } from './card-row';
 import { MembersDialog } from './members-dialog';
@@ -563,8 +556,6 @@ function BoardFrame({
           </div>
         </div>
       </header>
-
-      <ActiveFilters filters={filters} onChange={onFiltersChange} members={members} />
 
       {columns.length === 0 ? (
         <div className="px-6 py-6">

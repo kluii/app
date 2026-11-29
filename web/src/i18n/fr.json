@@ -145,7 +145,6 @@
   "board.error.needCredential": "Ouvrez le lien que vous avez reçu, ou connectez-vous pour lire ce tableau.",
   "board.error.notFound": "Il n’existe pas, ou vous ne pouvez pas le lire.",
   "board.error.title": "Ce tableau n’a pas pu être chargé",
-  "board.filter.active": "Filtres actifs",
   "board.filter.assignees": "Assigné à",
   "board.filter.clear": "Effacer",
   "board.filter.count": "{shown} sur {total} cartes",

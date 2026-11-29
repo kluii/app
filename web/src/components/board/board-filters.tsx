@@ -105,7 +105,14 @@ export function BoardFilters({
       >
         <ListFilter aria-hidden size={16} strokeWidth={1.5} />
         {t('board.filter.title')}
-        {active ? <span className="font-mono text-mono-sm">{filterCount(filters)}</span> : null}
+        {active ? (
+          <span
+            className="font-mono text-mono-sm tabular-nums text-ink-muted"
+            data-testid="filter-count"
+          >
+            {filterCount(filters)}
+          </span>
+        ) : null}
       </Button>
 
       <Popover
@@ -197,73 +204,6 @@ export function BoardFilters({
           ) : null}
         </div>
       </Popover>
-    </div>
-  );
-}
-
-/** One chip per active filter, each removable on its own. */
-export function ActiveFilters({
-  filters,
-  onChange,
-  members,
-}: {
-  filters: Filters;
-  onChange: (next: Filters) => void;
-  members: Member[];
-}) {
-  const memberUsernames = members.map((member) => member.username);
-  const chips: { key: string; label: string; remove: () => void }[] = [];
-  if (filters.text.trim() !== '') {
-    chips.push({
-      key: 'text',
-      label: filters.text.trim(),
-      remove: () => onChange({ ...filters, text: '' }),
-    });
-  }
-  for (const tag of filters.tags) {
-    chips.push({
-      key: `tag:${tag}`,
-      label: tag,
-      remove: () => onChange({ ...filters, tags: filters.tags.filter((item) => item !== tag) }),
-    });
-  }
-  for (const assignee of filters.assignees) {
-    chips.push({
-      key: `assignee:${assignee}`,
-      // The chip reads like the option that was picked: a member keeps its at
-      // sign, a free label stays the words somebody typed.
-      label: memberUsernames.includes(assignee) ? atUsername(assignee) : assignee,
-      remove: () =>
-        onChange({
-          ...filters,
-          assignees: filters.assignees.filter((item) => item !== assignee),
-        }),
-    });
-  }
-  if (chips.length === 0) return null;
-
-  return (
-    <div
-      className="flex flex-wrap items-center gap-1 px-4 pb-2"
-      aria-label={t('board.filter.active')}
-    >
-      {chips.map((chip) => (
-        <span
-          key={chip.key}
-          data-testid="active-filter"
-          className="inline-flex h-6 items-center gap-1 rounded-key border border-border bg-surface-2 pl-2 pr-1 font-mono text-mono-sm text-ink"
-        >
-          {chip.label}
-          <button
-            type="button"
-            onClick={chip.remove}
-            aria-label={t('common.action.dismiss')}
-            className="text-ink-subtle hover:text-ink"
-          >
-            ×
-          </button>
-        </span>
-      ))}
     </div>
   );
 }
