@@ -20,6 +20,7 @@ import { columnTools } from './tools/columns.js';
 import { commentTools } from './tools/comments.js';
 import { identityTools } from './tools/identity.js';
 import { readTools } from './tools/read.js';
+import { tagTools } from './tools/tags.js';
 
 export type ToolContext = { db: Db; actor: Actor; env: Env; hub: Hub };
 
@@ -75,6 +76,7 @@ export const TOOL_HANDLERS: Partial<Record<ToolName, ToolHandler>> = {
   ...cardTools,
   ...commentTools,
   ...readTools,
+  ...tagTools,
   ...identityTools,
 };
 
@@ -107,6 +109,7 @@ export const TOOL_KINDS: Record<ToolName, 'read' | 'write'> = {
   search_cards: 'read',
   get_activity: 'read',
   export_board: 'read',
+  list_tags: 'read',
   whoami: 'read',
   create_board: 'write',
   update_board: 'write',
@@ -120,6 +123,9 @@ export const TOOL_KINDS: Record<ToolName, 'read' | 'write'> = {
   move_card: 'write',
   set_card_done: 'write',
   delete_card: 'write',
+  create_tag: 'write',
+  update_tag: 'write',
+  delete_tag: 'write',
   create_comment: 'write',
 };
 

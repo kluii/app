@@ -29,5 +29,10 @@ export const DESCRIPTIONS: Record<ToolName, string> = {
   search_cards: 'Server-side filter; caps at 50 results.',
   get_activity: 'The event log for a board, newest first.',
   export_board: 'The board as klui.export/v2 JSON or Markdown, inline under 256 KB.',
+  list_tags: 'The tags of a board, sorted by name, with how many cards carry each.',
+  create_tag:
+    'Create a board tag; a name the board already has answers that tag, colour unchanged.',
+  update_tag: 'Rename or recolour a board tag; every card carrying it changes at once.',
+  delete_tag: 'Delete a board tag; every card loses it, nothing else is touched.',
   whoami: 'The account and scope behind this credential.',
 };
