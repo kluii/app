@@ -94,7 +94,15 @@ export type PublicBoard = {
   updated_at: string;
 };
 
-export type Tag = { name: string; color: string | null };
+/**
+ * A tag is a board entity (docs/api.md §4): one row per (board, name) with one
+ * colour, referenced by cards. `id` is the board tag's id, so it is the React
+ * key wherever a card renders one.
+ */
+export type Tag = { id: string; name: string; color: string | null };
+
+/** `GET /boards/:id/tags` items: the tag plus how many cards carry it. */
+export type BoardTag = Tag & { card_count: number };
 
 export type Card = {
   id: string;

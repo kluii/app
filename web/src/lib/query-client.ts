@@ -28,7 +28,7 @@ export const queryKeys = {
   members: (boardId: string) => ['members', boardId] as const,
   links: (boardId: string) => ['links', boardId] as const,
   /** Board-scoped, and deliberately not `board(id)`: a different shape per key. */
-  tagColors: (boardId: string) => ['tag-colors', boardId] as const,
+  tags: (boardId: string) => ['board-tags', boardId] as const,
   agentKeys: ['agent-keys'] as const,
   oidcProviders: ['oidc-providers'] as const,
   linkedOidc: ['linked-oidc'] as const,

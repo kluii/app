@@ -11,6 +11,7 @@ import type {
   LinkRole,
   LinkedOidcAccount,
   BoardState,
+  BoardTag,
   Card,
   Column,
   CreatedAgentKey,
@@ -28,6 +29,7 @@ import type {
   PublicBoard,
   PublicOidcProvider,
   SessionDto,
+  Tag,
   Visibility,
 } from './types';
 
@@ -356,7 +358,8 @@ export const api = {
       column: string;
       title: string;
       description?: string;
-      tags?: { name: string; color?: string }[];
+      /** Tag names: the server resolves them against the board's tag rows. */
+      tags?: string[];
       due_at?: string;
       assignee?: string;
     },
@@ -375,10 +378,14 @@ export const api = {
     request<CommentDto>('PATCH', `/comments/${commentId}`, { body }),
   deleteComment: (commentId: string) => request<void>('DELETE', `/comments/${commentId}`),
 
-  tagColors: (boardId: string) =>
-    request<Record<string, string>>('GET', `/boards/${boardId}/tag-colors`),
-  putTagColors: (boardId: string, colors: Record<string, string>) =>
-    request<Record<string, string>>('PUT', `/boards/${boardId}/tag-colors`, colors),
+  /** Tags are board rows (docs/api.md §4): the vocabulary every card picks from. */
+  listTags: (boardId: string) => request<{ items: BoardTag[] }>('GET', `/boards/${boardId}/tags`),
+  createTag: (boardId: string, input: { name: string; color?: string | null }) =>
+    request<Tag>('POST', `/boards/${boardId}/tags`, input),
+  /** `color: null` clears the colour back to the neutral chip. */
+  updateTag: (tagId: string, input: { name?: string; color?: string | null }) =>
+    request<Tag>('PATCH', `/tags/${encodeURIComponent(tagId)}`, input),
+  deleteTag: (tagId: string) => request<void>('DELETE', `/tags/${encodeURIComponent(tagId)}`),
 
   closeBoard: (boardId: string, note: string | null) =>
     request<BoardSummary>('POST', `/boards/${boardId}/close`, {
