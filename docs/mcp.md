@@ -101,11 +101,12 @@ create_column    { "board": string, "name": {"type":"string","maxLength":64},
 list_tags        { "board": string }            // items: {id, name, color, card_count}, by name
 
 create_tag       { "board": string,
-                   "name": {"type":"string","maxLength":24,
+                   "name": {"type":"string","maxLength":24,"pattern":"^[a-z0-9-]+$",
                             "description":"Lowercased; a board keeps one row per name"},
                    "color": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"}? }
 
-update_tag       { "tag": string, "name": string?,
+update_tag       { "tag": string,
+                   "name": {"type":"string","maxLength":24,"pattern":"^[a-z0-9-]+$"}?,
                    "color": {"type":["string","null"]}? }   // null clears to the neutral chip
 
 delete_tag       { "tag": string }
