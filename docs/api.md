@@ -80,7 +80,7 @@ The anonymous buckets are keyed on `request.ip`, which only honours `X-Forwarded
   "cards":[{"id":"crd_…","column_id":"col_…","title":"Wire the digest","description":null,
             "assignee":{"id":"usr_…","username":"will"},"assignee_label":null,
             "due_at":null,"done":false,"position":"1024",
-            "tags":[{"name":"api","color":"#8B5CF6"}],
+            "tags":[{"id":"tag_…","name":"api","color":"#8B5CF6"}],
             "created_at":"…","updated_at":"…"}],
   "members":[{"user_id":"usr_…","username":"will","role":"owner"}],
   "caller":{"actor_kind":"user","role":"owner","label":"will",
@@ -96,7 +96,7 @@ The anonymous buckets are keyed on `request.ip`, which only honours `X-Forwarded
   "created_at":"…" }
 ```
 
-Ids are prefixed opaque strings (`brd_`, `col_`, `crd_`, `cmt_`, `evt_`, `usr_`, `key_`), 26 chars total, URL-safe. They are not UUIDs and clients must treat them as opaque.
+Ids are prefixed opaque strings (`brd_`, `col_`, `crd_`, `cmt_`, `evt_`, `tag_`, `usr_`, `key_`), 26 chars total, URL-safe. They are not UUIDs and clients must treat them as opaque.
 
 `Board.description` is free text, trimmed, 1–280 characters, `null` when the board has none. `Board.icon` is `null` or one name from the closed set `briefcase, palette, rocket, book, code, folder, layers, camera, cart, heart` — exported as `BOARD_ICONS` from the server contracts — never an upload or a colour (D-60). Both appear in every board serialisation: the list, `GET /boards/:id`, the create and patch responses, the state payload and the public profile list.
 
@@ -192,8 +192,12 @@ the same address. Both take effect on the next request, with no restart.
 | `GET` | `/boards/:id/pending` | `{items:[{id, column_id, title, description, tags, due_at, actor_label, created_at, expires_at}]}`. Owner/admin only (`moderation.list`). |
 | `POST` | `/boards/:id/pending/:pendingId/approve` | `{confirm?:true}` not required. `201 {card_id}`: the card is created in the pending row's column, keeps `actor_label`, and the queue row is deleted in the same transaction. `404` if it is gone. |
 | `POST` | `/boards/:id/pending/:pendingId/reject` | `204`, nothing created. Both verbs are `moderation.decide`. |
-| `GET` | `/boards/:id/tag-colors` | `{ "api": "#8B5CF6", "web": "#2563EB" }` — the board-level defaults. |
-| `PUT` | `/boards/:id/tag-colors` | Replaces the map. Keys are normalised tag names; values are `#RRGGBB`. Owner/admin only (it is a board setting; an editor can still colour a tag on a card, which is a card write). |
+| `GET` | `/boards/:id/tags` | `{items:[{id, name, color, card_count}]}`, sorted by name. `board.read`. |
+| `POST` | `/boards/:id/tags` | `{name, color?}`. `201` + `{id, name, color}`; when the name already exists on the board, `200` with the existing tag and **no colour change**. `board.update`. |
+| `PATCH` | `/tags/:id` | `{name?, color?}` (`color: null` clears to the neutral chip). `200` + tag; renaming cascades to every card by construction. Renaming onto an existing name is `409 tag_exists`. The tag's board is loaded through `loadBoardFor`, so a key scoped to another board gets `404`. |
+| `DELETE` | `/tags/:id` | `204`; every card loses the tag through the cascade, no card and no other tag is touched. `404 tag_not_found` for an unknown id. |
+
+**Tags are board entities.** One row per (board, name) with one colour; cards reference it through `card_tags`, so `PATCH /tags/:id` (rename or recolour) is visible on every card in the same response cycle, and `POST /boards/:id/tags` on a name the board already has answers `200` without touching the colour. Each tag mutation records one `board.updated` event: `changes: {tag_created: [null, name]}`, `{tag_updated: [old, new]}` or `{tag_deleted: [name, null]}`. The old `tag-colors` routes are gone; the colour lives on the tag.
 
 **URL semantics.** `private` and `public` boards answer on `/<username>/<slug>`; `link` boards on `/<username>/<slug>-<suffix>`. The API is id-based, so a URL never grants anything by itself. The segment is resolved **exact slug first, suffix second**: a board named "Board under test" keeps `board-under-test`, and its last four letters are not read as a suffix.
 
@@ -240,7 +244,7 @@ the same address. Both take effect on the next request, with no restart.
 
 **Anonymous actors.** `POST /boards/:id/cards` as an anonymous actor answers `201` on `anon_write: open` (the card carries `actor_label` and `mine: true` for its author) and `202 {status:"pending", id, title}` on `moderated` — no card, no event, one `PendingCard`. `POST /boards/:id/cards/bulk` takes the same branch: `201 {created}` on `open`, `202 {status:"pending", items:[{id,title}…]}` on `moderated`, one queue row per item in one transaction. `off` answers `403` on both. `PATCH /cards/:id` accepts only changes to `title`, `description` and `done`, and only on a card whose `anon_actor_id` is the caller's; anything else is `403` naming the field. `DELETE`, `move` and comments are always `403` for an anonymous actor.
 
-**Card field rules.** `title` 1–200 chars, trimmed, no newline. `description` ≤ 10 000 chars, markdown subset (no raw HTML, no images). `tags` ≤ 8 entries, each `{name, color?}`; `name` is 1–24 chars `[a-z0-9-]`, normalised lowercase, deduplicated; `color` is `#RRGGBB` or omitted (omitted → the board default, else the neutral chip). A bare string in the `tags` array is accepted on input as shorthand for `{name}`; responses always emit objects. `due_at` ISO date or datetime, stored UTC. `assignee` is a member user id; `assignee_label` is a display name (v1 import, anonymous creation) — setting both is a `400`. `done` is a boolean on the card; toggling it records `card.completed` / `card.reopened`.
+**Card field rules.** `title` 1–200 chars, trimmed, no newline. `description` ≤ 10 000 chars, markdown subset (no raw HTML, no images). `tags` ≤ 8 entries, each `{name, color?}`; `name` is 1–24 chars `[a-z0-9-]`, normalised lowercase, deduplicated; a bare string in the `tags` array is accepted on input as shorthand for `{name}`. Responses always emit objects `{id, name, color}`, where `id` is the **board tag's** id. A `color` on an input is honoured only when it creates the board's tag row — a card write never recolours an existing tag (that is `PATCH /tags/:id`); omitted or ignored, the tag keeps its stored colour, and `null` is the neutral chip. `due_at` ISO date or datetime, stored UTC. `assignee` is a member user id; `assignee_label` is a display name (v1 import, anonymous creation) — setting both is a `400`. `done` is a boolean on the card; toggling it records `card.completed` / `card.reopened`.
 
 ### 6.1 `POST /cards/:id/move`
 

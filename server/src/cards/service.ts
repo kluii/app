@@ -24,9 +24,15 @@ import type {
 
 type Tx = Prisma.TransactionClient;
 
+/**
+ * The tag join every card read carries: a card's tags are references to the
+ * board's `tags` rows, so the colour travels with the tag, not the card.
+ */
+export const cardTagsInclude = { tags: { include: { tag: true } } } as const;
+
 export type CardWithRelations = Prisma.CardGetPayload<{
   include: {
-    tags: true;
+    tags: { include: { tag: true } };
     column: { select: { id: true } };
   };
 }>;
@@ -40,15 +46,14 @@ export function toColumnDto(column: {
 }
 
 export function toCardDto(
-  card: Prisma.CardGetPayload<{ include: { tags: true } }>,
+  card: Prisma.CardGetPayload<{ include: { tags: { include: { tag: true } } } }>,
   assignee: { id: string; username: string } | null,
-  boardTagColors: Map<string, string>,
   viewer?: Actor | null,
 ): CardDto {
   const tags: TagDto[] = card.tags
     .slice()
-    .sort((left, right) => left.name.localeCompare(right.name))
-    .map((tag) => ({ name: tag.name, color: tag.color ?? boardTagColors.get(tag.name) ?? null }));
+    .sort((left, right) => left.tag.name.localeCompare(right.tag.name))
+    .map((row) => ({ id: row.tag.id, name: row.tag.name, color: row.tag.color }));
   return {
     id: card.id,
     column_id: card.column_id,
@@ -65,11 +70,6 @@ export function toCardDto(
     created_at: card.created_at.toISOString(),
     updated_at: card.updated_at.toISOString(),
   };
-}
-
-export async function boardTagColors(db: Db | Tx, boardId: string): Promise<Map<string, string>> {
-  const rows = await db.boardTagColor.findMany({ where: { board_id: boardId } });
-  return new Map(rows.map((row) => [row.tag, row.color]));
 }
 
 /** Positions of the cards currently in a column, ordered. */
@@ -224,22 +224,50 @@ export async function recordCardUpdate(
 export async function requireCardInBoard(
   db: Db,
   cardId: string,
-): Promise<Prisma.CardGetPayload<{ include: { tags: true } }>> {
-  const card = await db.card.findUnique({ where: { id: cardId }, include: { tags: true } });
+): Promise<Prisma.CardGetPayload<{ include: { tags: { include: { tag: true } } } }>> {
+  const card = await db.card.findUnique({
+    where: { id: cardId },
+    include: cardTagsInclude,
+  });
   if (!card) throw new AppError('card_not_found');
   return card;
 }
 
-export async function createTagRows(
+export type TagInput = { name: string; color?: string | null };
+
+/**
+ * Resolves tag inputs against the **board's** tags: one `tags` row per name,
+ * find-or-create, then the card is linked through `card_tags(card_id, tag_id,
+ * position)`.
+ *
+ * A card write never changes an existing tag's colour — that is the point of
+ * tags being board entities. The `color` on an input is honoured only when the
+ * tag row is created; on an existing tag it is ignored (the input shape keeps
+ * it for compatibility with older clients).
+ */
+export async function resolveTags(
   tx: Tx,
+  boardId: string,
   cardId: string,
-  tags: { name: string; color?: string | null }[],
+  inputs: TagInput[],
 ): Promise<void> {
-  const unique = new Map(tags.map((tag) => [tag.name.toLowerCase(), tag]));
-  for (const [name, tag] of unique) {
-    await tx.cardTag.create({
-      data: { card_id: cardId, name, color: tag.color ?? null },
+  const unique = new Map(inputs.map((tag) => [tag.name.toLowerCase(), tag]));
+  let position = 0;
+  for (const [name, input] of unique) {
+    let tag = await tx.tag.findUnique({
+      where: { board_id_name: { board_id: boardId, name } },
     });
+    if (!tag) {
+      tag = await tx.tag.create({
+        data: { id: newId('tag'), board_id: boardId, name, color: input.color ?? null },
+      });
+    }
+    await tx.cardTag.upsert({
+      where: { card_id_tag_id: { card_id: cardId, tag_id: tag.id } },
+      create: { card_id: cardId, tag_id: tag.id, position },
+      update: { position },
+    });
+    position += 1;
   }
 }
 
@@ -397,9 +425,9 @@ export async function createCard(
         anon_actor_id: actor.kind === 'anon' ? actor.anonId : null,
         actor_label: actor.kind === 'anon' ? actor.label : null,
       },
-      include: { tags: true },
+      include: cardTagsInclude,
     });
-    if (input.tags) await createTagRows(tx, created.id, input.tags);
+    if (input.tags) await resolveTags(tx, boardId, created.id, input.tags);
     await recordEvent(tx, {
       boardId,
       actor,
@@ -414,8 +442,7 @@ export async function createCard(
     return created;
   });
 
-  const tags = await db.cardTag.findMany({ where: { card_id: card.id } });
-  const tagColors = await boardTagColors(db, boardId);
+  const row = await db.card.findUniqueOrThrow({ where: { id: card.id }, include: cardTagsInclude });
   commitEvent(context.hub, {
     boardId,
     type: 'card.created',
@@ -432,7 +459,7 @@ export async function createCard(
       payload: { board_id: boardId, card_id: card.id, title: card.title },
     }).catch(() => undefined);
   }
-  return toCardDto({ ...card, tags }, assignee, tagColors, actor);
+  return toCardDto(row, assignee, actor);
 }
 
 export async function bulkCreateCards(
@@ -472,9 +499,9 @@ export async function bulkCreateCards(
           position: base + index * RANK_STEP,
           anon_actor_id: actor.kind === 'anon' ? actor.anonId : null,
         },
-        include: { tags: true },
+        include: cardTagsInclude,
       });
-      if (item.tags) await createTagRows(tx, card.id, item.tags);
+      if (item.tags) await resolveTags(tx, boardId, card.id, item.tags);
       await recordEvent(tx, {
         boardId,
         actor,
@@ -491,10 +518,10 @@ export async function bulkCreateCards(
     return ids;
   });
 
-  const [rows, tagColors] = await Promise.all([
-    db.card.findMany({ where: { id: { in: createdIds } }, include: { tags: true } }),
-    boardTagColors(db, boardId),
-  ]);
+  const rows = await db.card.findMany({
+    where: { id: { in: createdIds } },
+    include: cardTagsInclude,
+  });
   const byId = new Map(rows.map((row) => [row.id, row]));
   commitEvent(context.hub, {
     boardId,
@@ -508,7 +535,7 @@ export async function bulkCreateCards(
     created: input.items.map((item, index) => {
       const row = byId.get(createdIds[index] ?? '');
       const assignee = item.assignee === undefined ? null : (assignees.get(item.assignee) ?? null);
-      return row ? toCardDto(row, assignee, tagColors, actor) : null;
+      return row ? toCardDto(row, assignee, actor) : null;
     }),
   };
 }
@@ -518,12 +545,11 @@ export async function readCard(
   actor: Actor,
   cardId: string,
 ): Promise<CardDto & { comments_count: number }> {
-  const card = await db.card.findUnique({ where: { id: cardId }, include: { tags: true } });
+  const card = await db.card.findUnique({ where: { id: cardId }, include: cardTagsInclude });
   if (!card) throw new AppError('card_not_found');
   const loaded = await loadBoardFor(db, actor, card.board_id, 'board.read');
   assertAllowed(loaded.decision);
-  const [tagColors, assignee, commentsCount] = await Promise.all([
-    boardTagColors(db, card.board_id),
+  const [assignee, commentsCount] = await Promise.all([
     card.assignee_id
       ? db.user.findUnique({
           where: { id: card.assignee_id },
@@ -532,7 +558,7 @@ export async function readCard(
       : Promise.resolve(null),
     db.comment.count({ where: { card_id: card.id } }),
   ]);
-  return { ...toCardDto(card, assignee, tagColors, actor), comments_count: commentsCount };
+  return { ...toCardDto(card, assignee, actor), comments_count: commentsCount };
 }
 
 export async function updateCard(
@@ -541,7 +567,7 @@ export async function updateCard(
   input: UpdateCardInput,
 ): Promise<CardDto> {
   const { db, actor } = context;
-  const card = await db.card.findUnique({ where: { id: cardId }, include: { tags: true } });
+  const card = await db.card.findUnique({ where: { id: cardId }, include: cardTagsInclude });
   if (!card) throw new AppError('card_not_found');
 
   const action = input.done === true ? 'card.complete' : 'card.update';
@@ -549,7 +575,7 @@ export async function updateCard(
     isOwnCard: actor.kind === 'anon' && card.anon_actor_id === actor.anonId,
   });
   assertAllowed(loaded.decision);
-  conflictIfStale(card.updated_at, input.expected_updated_at, toCardDto(card, null, new Map()));
+  conflictIfStale(card.updated_at, input.expected_updated_at, toCardDto(card, null));
 
   const changes: Record<string, [unknown, unknown]> = {};
   const data: Record<string, unknown> = {};
@@ -591,13 +617,13 @@ export async function updateCard(
   const updated = await db.$transaction(async (tx) => {
     if (input.tags !== undefined) {
       await tx.cardTag.deleteMany({ where: { card_id: cardId } });
-      await createTagRows(tx, cardId, input.tags);
-      changes.tags = [card.tags.map((tag) => tag.name), input.tags.map((tag) => tag.name)];
+      await resolveTags(tx, card.board_id, cardId, input.tags);
+      changes.tags = [card.tags.map((row) => row.tag.name), input.tags.map((tag) => tag.name)];
     }
     const row =
       Object.keys(data).length > 0
-        ? await tx.card.update({ where: { id: cardId }, data, include: { tags: true } })
-        : await tx.card.findUniqueOrThrow({ where: { id: cardId }, include: { tags: true } });
+        ? await tx.card.update({ where: { id: cardId }, data, include: cardTagsInclude })
+        : await tx.card.findUniqueOrThrow({ where: { id: cardId }, include: cardTagsInclude });
 
     if (changes.done) {
       await recordEvent(tx, {
@@ -632,7 +658,6 @@ export async function updateCard(
     return row;
   });
 
-  const tagColors = await boardTagColors(db, card.board_id);
   const assignee = updated.assignee_id
     ? await db.user.findUnique({
         where: { id: updated.assignee_id },
@@ -659,7 +684,7 @@ export async function updateCard(
       payload: { board_id: card.board_id, card_id: card.id, title: updated.title },
     }).catch(() => undefined);
   }
-  return toCardDto(updated, assignee, tagColors, actor);
+  return toCardDto(updated, assignee, actor);
 }
 
 export async function moveCard(
@@ -668,7 +693,7 @@ export async function moveCard(
   input: MoveCardInput,
 ): Promise<{ card: CardDto; column_id: string; position: string }> {
   const { db, actor } = context;
-  const card = await db.card.findUnique({ where: { id: cardId }, include: { tags: true } });
+  const card = await db.card.findUnique({ where: { id: cardId }, include: cardTagsInclude });
   if (!card) throw new AppError('card_not_found');
   const loaded = await loadBoardFor(db, actor, card.board_id, 'card.move');
   assertAllowed(loaded.decision);
@@ -679,7 +704,7 @@ export async function moveCard(
   if (!column) throw new AppError('column_not_found');
 
   // Before the transaction: a stale move must not take the lock or the row.
-  conflictIfStale(card.updated_at, input.expected_updated_at, toCardDto(card, null, new Map()));
+  conflictIfStale(card.updated_at, input.expected_updated_at, toCardDto(card, null));
 
   const moved = await db.$transaction(async (tx) => {
     const plan = await planMove(tx, {
@@ -691,7 +716,7 @@ export async function moveCard(
     const updated = await tx.card.update({
       where: { id: cardId },
       data: { column_id: column.id, position: plan.position },
-      include: { tags: true },
+      include: cardTagsInclude,
     });
     await recordEvent(tx, {
       boardId: card.board_id,
@@ -712,7 +737,6 @@ export async function moveCard(
     return updated;
   });
 
-  const tagColors = await boardTagColors(db, card.board_id);
   commitEvent(context.hub, {
     boardId: card.board_id,
     type: 'card.moved',
@@ -722,7 +746,7 @@ export async function moveCard(
     actorLabel: actor.kind,
   });
   return {
-    card: toCardDto(moved, null, tagColors),
+    card: toCardDto(moved, null),
     column_id: column.id,
     position: moved.position.toString(),
   };

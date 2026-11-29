@@ -4,7 +4,6 @@ import type { AppContext } from '../app.js';
 import type { Db } from '../db.js';
 import { requireActor } from '../auth/request.js';
 import { AppError, boardNotFound, fromZod } from '../lib/errors.js';
-import { newId } from '../lib/ids.js';
 import { recordEvent } from '../lib/events.js';
 import { commitEvent } from '../realtime/events.js';
 import {
@@ -267,42 +266,5 @@ export function registerBoardRoutes(app: FastifyInstance, context: AppContext): 
         updated_at: board.updated_at.toISOString(),
       })),
     };
-  });
-
-  app.get('/api/v1/boards/:id/tag-colors', async (request) => {
-    const actor = requireActor(request);
-    const { id } = request.params as { id: string };
-    const db = database();
-    const loaded = await loadBoardFor(db, actor, id, 'board.read');
-    assertAllowed(loaded.decision);
-    const rows = await db.boardTagColor.findMany({ where: { board_id: id } });
-    return Object.fromEntries(rows.map((row) => [row.tag, row.color]));
-  });
-
-  app.put('/api/v1/boards/:id/tag-colors', async (request) => {
-    const actor = requireActor(request);
-    const { id } = request.params as { id: string };
-    const db = database();
-    const loaded = await loadBoardFor(db, actor, id, 'board.update');
-    assertAllowed(loaded.decision);
-    const body = (request.body ?? {}) as Record<string, string>;
-    const entries = Object.entries(body).filter(
-      ([, color]) => typeof color === 'string' && /^#[0-9A-Fa-f]{6}$/.test(color),
-    );
-    await db.$transaction(async (tx) => {
-      await tx.boardTagColor.deleteMany({ where: { board_id: id } });
-      for (const [tag, color] of entries) {
-        await tx.boardTagColor.create({
-          data: { id: newId('btc'), board_id: id, tag: tag.toLowerCase(), color },
-        });
-      }
-      await recordEvent(tx, {
-        boardId: id,
-        actor,
-        type: 'board.updated',
-        payload: { board_id: id, changes: { tag_colors: [null, entries.length] } },
-      });
-    });
-    return Object.fromEntries(entries);
   });
 }

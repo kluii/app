@@ -168,13 +168,13 @@ export const HUMAN_ONLY_ROUTES: { method: string; path: string; why: string }[] 
   },
   {
     method: 'GET',
-    path: '/api/v1/boards/:id/tag-colors',
-    why: 'Tag colours ride on every card the tools return.',
+    path: '/api/v1/boards/:id/tags',
+    why: 'Tags ride on every card the tools return; listing them is a board view.',
   },
   {
-    method: 'PUT',
-    path: '/api/v1/boards/:id/tag-colors',
-    why: 'An agent must not silently repaint a board (docs/mcp.md §3).',
+    method: 'POST',
+    path: '/api/v1/boards/:id/tags',
+    why: 'Creating a board tag is a board setting an agent must not change silently.',
   },
   {
     method: 'POST',

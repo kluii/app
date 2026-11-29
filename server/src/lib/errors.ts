@@ -21,6 +21,7 @@ export type ErrorCode =
   | 'not_found'
   | 'board_not_found'
   | 'card_not_found'
+  | 'tag_not_found'
   | 'column_not_found'
   | 'comment_not_found'
   | 'link_not_found'
@@ -28,6 +29,7 @@ export type ErrorCode =
   | 'pending_not_found'
   | 'agent_key_not_found'
   | 'column_not_empty'
+  | 'tag_exists'
   | 'registration_closed'
   | 'email_not_configured'
   | 'rate_limited'
@@ -71,6 +73,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   not_found: 404,
   board_not_found: 404,
   card_not_found: 404,
+  tag_not_found: 404,
   column_not_found: 404,
   comment_not_found: 404,
   link_not_found: 404,
@@ -78,6 +81,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   pending_not_found: 404,
   agent_key_not_found: 404,
   column_not_empty: 409,
+  tag_exists: 409,
   conflict: 409,
   already_closed: 409,
   payload_too_large: 413,
@@ -138,6 +142,8 @@ export function defaultMessage(code: ErrorCode): string {
       return 'Board not found.';
     case 'card_not_found':
       return 'Card not found.';
+    case 'tag_not_found':
+      return 'Tag not found.';
     case 'column_not_found':
       return 'Column not found.';
     case 'not_found':

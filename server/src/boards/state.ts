@@ -10,7 +10,7 @@ import type { Db } from '../db.js';
 import type { Actor } from '../lib/authz.js';
 import { can } from '../lib/authz.js';
 import type { BoardStateDto, CallerDto } from '../contracts/dto.js';
-import { toCardDto, toColumnDto, boardTagColors } from '../cards/service.js';
+import { toCardDto, toColumnDto, cardTagsInclude } from '../cards/service.js';
 import { assertAllowed, loadBoardFor, toBoardDto, toPolicy } from './service.js';
 import { toBoardMembers } from './members.js';
 
@@ -23,14 +23,13 @@ export async function boardStateFor(
   const loaded = await loadBoardFor(db, actor, boardId, 'board.read');
   assertAllowed(loaded.decision);
 
-  const [columns, cards, tagColors, members, pendingCount] = await Promise.all([
+  const [columns, cards, members, pendingCount] = await Promise.all([
     db.column.findMany({ where: { board_id: boardId }, orderBy: { position: 'asc' } }),
     db.card.findMany({
       where: { board_id: boardId },
-      include: { tags: true },
+      include: cardTagsInclude,
       orderBy: [{ column_id: 'asc' }, { position: 'asc' }],
     }),
-    boardTagColors(db, boardId),
     toBoardMembers(db, boardId),
     db.pendingCard.count({ where: { board_id: boardId } }),
   ]);
@@ -80,7 +79,6 @@ export async function boardStateFor(
       toCardDto(
         card,
         card.assignee_id ? (assigneeById.get(card.assignee_id) ?? null) : null,
-        tagColors,
         actor,
       ),
     ),

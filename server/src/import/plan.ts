@@ -348,8 +348,8 @@ function planV1(raw: Record<string, unknown>): ImportPlan {
     });
   });
 
-  // `tag_colors` becomes board defaults; apply.ts writes them before the cards
-  // so an imported tag without its own colour still comes out tinted.
+  // `tag_colors` become board tags; apply.ts creates them before the cards so
+  // an imported tag without its own colour still comes out tinted.
   const tagColors = asObject(raw.tag_colors);
   const comments: PlannedComment[] = [];
   for (const entry of asArray(raw.comments)) {

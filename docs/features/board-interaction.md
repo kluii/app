@@ -56,6 +56,7 @@ Engine: `@atlaskit/pragmatic-drag-and-drop`. No other drag library in the tree.
 
 - Create: one modal, title focused, `Cmd/Ctrl+Enter` saves, `Esc` cancels, column preselected from the `+` affordance.
 - Read: opening a card shows content first — title, description, tags, assignee, due date, comments, done tick. No inputs. One explicit "Edit" enters the editor.
+- Tags are board entities, not per-card rows: one name has one colour on the whole board. Renaming or recolouring a tag is a board action (`PATCH /api/v1/tags/:id`, `DELETE /api/v1/tags/:id`, `GET|POST /api/v1/boards/:id/tags`), and every card shows the new name or colour at once — there is no per-card override and no "apply to every card" side action. A colour sent with a tag on a card write only applies when it creates the board's tag.
 - Edit: form with Save/Cancel. Unsaved changes prompt on close. `expected_updated_at` is sent; a `409` shows "This card changed while you were editing" with Reload and "Overwrite" (explicit, logged).
 - Done: a checkbox-like tick on the card and in the read modal. It renders **only when done** (no empty checkbox on every card). Toggling is optimistic, one request, no reload. On a read-only board it is a static mark.
 - Move: drag, or the card menu ("Move to…" with a column list) for keyboard and touch users.

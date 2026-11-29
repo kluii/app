@@ -17,6 +17,12 @@ export const tagNameSchema = z
   .max(24)
   .regex(/^[a-z0-9-]+$/, 'lowercase letters, digits and hyphens');
 
+/**
+ * A tag input on a card write. Tags are board entities: `color` is honoured
+ * only when it creates the board's tag row; on an existing tag it is ignored
+ * (a card write never recolours a tag — that is `PATCH /api/v1/tags/:id`).
+ * The shape is kept for compatibility with older clients.
+ */
 export const tagInputSchema = z.union([
   tagNameSchema,
   z

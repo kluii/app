@@ -461,17 +461,21 @@ describe('klui.export/v1', () => {
           title: string;
           assignee_label: string | null;
           done: boolean;
-          tags: { name: string; color: string | null }[];
+          tags: { id: string; name: string; color: string | null }[];
         }[];
       }
     ).cards;
     expect(cards.map((card) => card.title).sort()).toEqual(['Old work', 'Port the importer']);
     const ported = cards.find((card) => card.title === 'Port the importer');
     expect(ported?.assignee_label).toBe('Hermes');
-    expect(ported?.tags).toEqual([
+    expect(ported?.tags.map((tag) => ({ name: tag.name, color: tag.color }))).toEqual([
       { name: 'api', color: '#8B5CF6' },
       { name: 'web-ui', color: null },
     ]);
+    // Tags are board entities: the id is the board tag's, and it is shared by
+    // every card that carries the name.
+    expect(new Set(ported?.tags.map((tag) => tag.id)).size).toBe(2);
+    for (const tag of ported?.tags ?? []) expect(tag.id).toMatch(/^tag_[0-9A-Za-z]{22}$/);
 
     const comment = await harness.db.comment.findFirst({
       where: { board_id: first.board.id },
@@ -555,14 +559,14 @@ describe('Trello JSON', () => {
         title: string;
         done: boolean;
         assignee_label: string | null;
-        tags: { name: string; color: string | null }[];
+        tags: { id: string; name: string; color: string | null }[];
       }[];
     };
     expect(body.columns.map((column) => column.name)).toEqual(['Todo', 'Done']);
     expect(body.cards).toHaveLength(1);
     expect(body.cards[0]?.done).toBe(false);
     expect(body.cards[0]?.assignee_label).toBe('Hermes');
-    expect(body.cards[0]?.tags).toEqual([
+    expect(body.cards[0]?.tags.map((tag) => ({ name: tag.name, color: tag.color }))).toEqual([
       { name: 'api', color: null },
       { name: 'label-green', color: null },
     ]);

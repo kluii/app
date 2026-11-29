@@ -488,8 +488,9 @@ describe('bulk create', () => {
 
     const tags = await harness.db.cardTag.findMany({
       where: { card_id: created[0]?.id ?? '' },
+      include: { tag: true },
     });
-    expect(tags.map((tag) => tag.name)).toEqual(['api']);
+    expect(tags.map((row) => row.tag.name)).toEqual(['api']);
   });
 
   it('refuses a column that belongs to another board, and writes nothing', async () => {

@@ -12,7 +12,7 @@ import type { Db } from '../db.js';
 import type { Actor } from '../lib/authz.js';
 import type { CardDto } from '../contracts/dto.js';
 import { assertAllowed, loadBoardFor } from '../boards/service.js';
-import { boardTagColors, toCardDto } from '../cards/service.js';
+import { cardTagsInclude, toCardDto } from '../cards/service.js';
 
 /** docs/mcp.md §4: `search_cards` caps at 50 and says so in `truncated`. */
 export const SEARCH_CAP = 50;
@@ -61,7 +61,7 @@ export async function searchCards(
           ? { assignee_label: { equals: query.assignee, mode: 'insensitive' } }
           : { assignee_id: assigneeId }),
     },
-    include: { tags: true },
+    include: cardTagsInclude,
     orderBy: [{ column_id: 'asc' }, { position: 'asc' }, { id: 'asc' }],
   });
 
@@ -69,7 +69,7 @@ export async function searchCards(
   const wanted = (query.tags ?? []).map((tag) => tag.toLowerCase());
   const matched = rows.filter((row) => {
     if (wanted.length > 0) {
-      const names = new Set(row.tags.map((tag) => tag.name.toLowerCase()));
+      const names = new Set(row.tags.map((tag) => tag.tag.name.toLowerCase()));
       if (!wanted.every((tag) => names.has(tag))) return false;
     }
     if (needle === '') return true;
@@ -80,18 +80,10 @@ export async function searchCards(
   });
 
   const page = matched.slice(0, SEARCH_CAP);
-  const [tagColors, assigneeById] = await Promise.all([
-    boardTagColors(db, boardId),
-    assigneesFor(db, page),
-  ]);
+  const assigneeById = await assigneesFor(db, page);
   return {
     items: page.map((row) =>
-      toCardDto(
-        row,
-        row.assignee_id ? (assigneeById.get(row.assignee_id) ?? null) : null,
-        tagColors,
-        actor,
-      ),
+      toCardDto(row, row.assignee_id ? (assigneeById.get(row.assignee_id) ?? null) : null, actor),
     ),
     // A hard cap, not a cursor: the panel pages client-side already and the
     // tool is told the answer was truncated rather than silently short.

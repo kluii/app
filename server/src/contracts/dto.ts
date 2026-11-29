@@ -29,7 +29,11 @@ export type BoardDto = {
 
 export type ColumnDto = { id: string; name: string; position: string };
 
-export type TagDto = { name: string; color: string | null };
+/**
+ * A tag on a card. Tags are board entities: `id` is the board tag's id, so a
+ * rename or recolour is visible here on every card at once.
+ */
+export type TagDto = { id: string; name: string; color: string | null };
 
 export type CardDto = {
   id: string;

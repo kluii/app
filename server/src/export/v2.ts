@@ -14,8 +14,9 @@
  *   tokens and session ids never reach the file: an export is content, not a
  *   way into the instance.
  */
-import type { Card, CardTag, Column } from '@prisma/client';
+import type { Card, Column } from '@prisma/client';
 import type { Db } from '../db.js';
+import { cardTagsInclude } from '../cards/service.js';
 
 export type ExportTag = { name: string; color: string | null };
 
@@ -90,7 +91,7 @@ export async function loadBoardSnapshot(db: Db, boardId: string): Promise<BoardS
       select: { id: true, name: true, visibility: true, link_role: true, anon_write: true },
     }),
     db.column.findMany({ where: { board_id: boardId } }),
-    db.card.findMany({ where: { board_id: boardId }, include: { tags: true } }),
+    db.card.findMany({ where: { board_id: boardId }, include: cardTagsInclude }),
     db.comment.findMany({ where: { board_id: boardId } }),
   ]);
   if (!board) throw new Error('the board disappeared while it was being exported');
@@ -106,9 +107,6 @@ export async function loadBoardSnapshot(db: Db, boardId: string): Promise<BoardS
           select: { id: true, username: true },
         });
   const usernameById = new Map(assignees.map((user) => [user.id, user.username]));
-
-  const tagColors = await db.boardTagColor.findMany({ where: { board_id: boardId } });
-  const boardTagColor = new Map(tagColors.map((row) => [row.tag, row.color]));
 
   return {
     board: {
@@ -130,7 +128,7 @@ export async function loadBoardSnapshot(db: Db, boardId: string): Promise<BoardS
           rank(left.position) - rank(right.position) ||
           compare(left.id, right.id),
       )
-      .map((card) => exportCard(card, usernameById, boardTagColor)),
+      .map((card) => exportCard(card, usernameById)),
     comments: [...comments]
       .sort(
         (left, right) =>
@@ -150,16 +148,20 @@ function exportColumn(column: Column): ExportColumn {
   return { id: column.id, name: column.name, position: rank(column.position) };
 }
 
+/**
+ * The export keeps writing tag names (`klui.export/v2` is stable): the colour
+ * is now the board tag's own, carried by the join row, so no lookup map is
+ * needed.
+ */
 function exportCard(
-  card: Card & { tags: CardTag[] },
+  card: Card & { tags: { tag: { name: string; color: string | null } }[] },
   usernameById: Map<string, string>,
-  boardTagColor: Map<string, string>,
 ): ExportCard {
   const tags = [...card.tags]
-    .sort((left, right) => compare(left.name, right.name))
-    .map((tag) => ({
-      name: tag.name,
-      color: tag.color ?? boardTagColor.get(tag.name) ?? null,
+    .sort((left, right) => compare(left.tag.name, right.tag.name))
+    .map((row) => ({
+      name: row.tag.name,
+      color: row.tag.color,
     }));
   const assignee =
     card.assignee_label ??

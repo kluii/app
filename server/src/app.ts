@@ -34,6 +34,7 @@ import { sessionCookieName } from './contracts/auth.js';
 import { registerBoardRoutes } from './boards/routes.js';
 import { registerColumnRoutes } from './columns/routes.js';
 import { registerCardRoutes } from './cards/routes.js';
+import { registerTagRoutes } from './tags/routes.js';
 import { registerActivityRoutes } from './activity/routes.js';
 import { registerSearchRoutes } from './search/routes.js';
 import { registerCommentRoutes } from './comments/routes.js';
@@ -230,6 +231,7 @@ export function buildApp(context: AppContext): FastifyInstance {
     registerModerationRoutes(scoped, { ...context, hub });
     registerColumnRoutes(scoped, { ...context, hub });
     registerCardRoutes(scoped, { ...context, hub });
+    registerTagRoutes(scoped, { ...context, hub });
     registerCommentRoutes(scoped, { ...context, hub });
     registerCloseoutRoutes(scoped, { ...context, hub });
     registerActivityRoutes(scoped, { ...context, hub });
