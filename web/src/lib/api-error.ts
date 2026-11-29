@@ -27,3 +27,12 @@ export function failureMessage(cause: unknown): string {
   if (cause.status >= 500 || cause.code === 'internal') return generic;
   return cause.hint === null ? cause.message : `${cause.message} ${cause.hint}`;
 }
+
+/** The line a card write shows: the conflict and the closed board have their own words. */
+export function errorMessage(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.code === 'conflict') return t('board.card.conflict');
+    if (error.code === 'board_closed') return t('board.card.boardClosed');
+  }
+  return failureMessage(error);
+}

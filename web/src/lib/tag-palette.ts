@@ -56,3 +56,36 @@ export function normalizeTag(value: string): string | null {
     .slice(0, 24);
   return name === '' ? null : name;
 }
+
+/**
+ * The five hues a new tag is born with. A new tag takes the one that the fewest
+ * tags on the board already wear, so two tags rarely look alike by accident;
+ * the other seven hues stay reachable from the picker's recolour view.
+ */
+export const PRESET_HUES = ['sky', 'green', 'amber', 'violet', 'pink'] as const;
+
+/**
+ * The preset least used among `used`, ties going to the earlier preset. A colour
+ * outside the presets (a hex someone typed through the API) counts for nothing:
+ * it does not make any preset look taken.
+ */
+export function pickPresetColour(
+  used: readonly (string | null)[],
+  presets: readonly string[] = PRESET_HUES.map((hue) => hueColor(hue)).filter((c) => c !== ''),
+): string | null {
+  const counts = new Map(presets.map((color) => [color.toLowerCase(), 0]));
+  for (const color of used) {
+    const key = color?.toLowerCase();
+    if (key !== undefined && counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  let best: string | null = null;
+  let bestCount = Number.POSITIVE_INFINITY;
+  for (const color of presets) {
+    const count = counts.get(color.toLowerCase()) ?? 0;
+    if (count < bestCount) {
+      best = color;
+      bestCount = count;
+    }
+  }
+  return best;
+}

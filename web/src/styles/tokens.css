@@ -321,6 +321,35 @@
     background-color: var(--scrim);
   }
 
+  /* The card panel is the one wide dialog (DESIGN.md §7). */
+  .dialog-panel--wide {
+    width: var(--size-dialog-wide);
+  }
+
+  /* A popover rises 6 px and fades in over --dur-base. Closing is instant: a
+     UA-hidden popover has no box left to animate, and a static frame is fine. */
+  .popover-rise {
+    transition:
+      opacity var(--dur-base) var(--ease),
+      translate var(--dur-base) var(--ease);
+  }
+
+  /* A hue swatch wears the same tint and line as the chip it will colour. */
+  .tag-swatch {
+    --tag-bg: color-mix(in srgb, var(--tag) var(--tag-tint), var(--card));
+    --tag-line: color-mix(in srgb, var(--tag) 45%, var(--border));
+    background-color: var(--tag-bg);
+    border: 1px solid var(--tag-line);
+  }
+
+  .tag-swatch::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background-color: var(--tag);
+  }
+
   /* Ten frames stacked in one cell; each is visible for 80 of 800 ms. */
   .spinner {
     position: relative;
@@ -492,5 +521,23 @@
     --ink-muted: #1f2937;
     --ink-subtle: #374151;
     --border: #d1d5db;
+  }
+}
+
+@starting-style {
+  .popover-rise:popover-open {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* The panel on paper: no scrim, no popover, no control that does nothing there. */
+@media print {
+  dialog.dialog-panel::backdrop {
+    display: none;
+  }
+
+  [popover] {
+    display: none !important;
   }
 }
