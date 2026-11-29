@@ -356,8 +356,10 @@ function TagSettingsRow({ boardId, tag }: { boardId: string; tag: BoardTag }) {
       className="flex flex-col gap-2 border-b border-border py-3 first:pt-0 last:border-b-0 last:pb-0"
       data-testid={`tag-row-${tag.name}`}
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <TagChip tag={tag} />
+      <div className="grid grid-cols-[minmax(0,7rem)_2.5rem_minmax(0,1fr)_2rem_2rem] items-center gap-2">
+        <span className="min-w-0 overflow-hidden">
+          <TagChip tag={tag} />
+        </span>
         <span
           className="font-mono text-mono-sm tabular-nums text-ink-subtle"
           data-testid={`tag-count-${tag.name}`}
@@ -380,7 +382,7 @@ function TagSettingsRow({ boardId, tag }: { boardId: string; tag: BoardTag }) {
               setName(tag.name);
             }
           }}
-          className="w-40 font-mono text-mono-sm"
+          className="w-full font-mono text-mono-sm"
         />
         <TagColorButton
           color={tag.color}
@@ -392,7 +394,7 @@ function TagSettingsRow({ boardId, tag }: { boardId: string; tag: BoardTag }) {
         <Button
           variant="ghost"
           size="icon"
-          className="ml-auto h-8 w-8"
+          className="h-8 w-8"
           aria-label={t('board.tags.panel.deleteOf', { name: tag.name })}
           data-testid={`tag-delete-${tag.name}`}
           disabled={busy}
