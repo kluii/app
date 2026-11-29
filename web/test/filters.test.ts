@@ -6,6 +6,7 @@ import {
   assigneeKey,
   filterCount,
   matches,
+  pruneFilters,
 } from '../src/components/board/board-filters';
 
 function card(overrides: Partial<Card>): Card {
@@ -30,12 +31,12 @@ function card(overrides: Partial<Card>): Card {
 
 describe('board filters', () => {
   const cards = [
-    card({ title: 'Ship the release note', tags: [{ name: 'docs', color: null }] }),
-    card({ title: 'Fix the drag bug', tags: [{ name: 'bug', color: null }] }),
+    card({ title: 'Ship the release note', tags: [{ id: 'tag_docs', name: 'docs', color: null }] }),
+    card({ title: 'Fix the drag bug', tags: [{ id: 'tag_bug', name: 'bug', color: null }] }),
     card({
       title: 'Review copy',
       description: 'the landing paragraph',
-      tags: [{ name: 'docs', color: null }],
+      tags: [{ id: 'tag_docs', name: 'docs', color: null }],
       assignee: { id: 'usr_0000000000000000000000', username: 'ana' },
     }),
     card({ title: 'Anonymous card', assignee_label: 'visitor' }),
@@ -77,5 +78,22 @@ describe('board filters', () => {
   it('keeps the stored order: a filter never reorders', () => {
     const docCards = cards.filter((item) => matches(item, { ...NO_FILTERS, tags: ['docs'] }));
     expect(docCards.map((item) => item.title)).toEqual(['Ship the release note', 'Review copy']);
+  });
+
+  it('drops a selected tag the board no longer has, silently', () => {
+    // `docs` was deleted (or renamed) in the board panel: the selection goes
+    // with it, the other filters stay.
+    expect(pruneFilters({ ...NO_FILTERS, tags: ['docs', 'bug'] }, ['bug'])).toEqual({
+      ...NO_FILTERS,
+      tags: ['bug'],
+    });
+    // A renamed tag keeps its selection only while the name still exists.
+    expect(pruneFilters({ ...NO_FILTERS, tags: ['docs'] }, ['design'])).toEqual({
+      ...NO_FILTERS,
+      tags: [],
+    });
+    // Nothing to drop: the same object comes back, so the render is stable.
+    const filters = { ...NO_FILTERS, tags: ['docs'] };
+    expect(pruneFilters(filters, ['docs', 'bug'])).toBe(filters);
   });
 });

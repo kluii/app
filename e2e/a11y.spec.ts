@@ -32,8 +32,12 @@ for (const theme of ['light', 'dark'] as const) {
 
 test('axe is clean on the signed-in routes', async ({ page, request }) => {
   const username = uniqueUsername('axe-routes');
-  const { boardId } = await openBoard(page, request, username, ['Alpha', 'Bravo']);
+  const { boardId, cards } = await openBoard(page, request, username, ['Alpha', 'Bravo']);
   await patch(request, `/api/v1/boards/${boardId}`, { visibility: 'public' });
+  // A tag on a card, so the board settings dialog's tag panel renders a row,
+  // not only its empty state.
+  const card = cards[0];
+  if (card) await patch(request, `/api/v1/cards/${card.id}`, { tags: ['axe'] });
 
   for (const route of [
     '/boards',
@@ -55,6 +59,24 @@ test('axe is clean on the signed-in routes', async ({ page, request }) => {
       route,
     ).toEqual([]);
   }
+
+  // The board settings dialog with its tag panel open is part of the same
+  // surface: the panel's rows, rename fields, colour control and delete
+  // confirmation are all reachable and labelled there.
+  await page.goto('/boards', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('main h1').first()).toBeVisible();
+  await page.getByTestId(`board-edit-${boardId}`).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTestId('tag-settings')).toBeVisible();
+  await expect(dialog.getByTestId('tag-row-axe')).toBeVisible();
+  // The dialog's 180 ms reveal fades the panel in; scanning mid-fade measures
+  // the scrim through the text, so the scan waits for the frame to settle.
+  await expect(dialog.locator('.dialog-body')).toHaveCSS('opacity', '1');
+  const panelResults = await new AxeBuilder({ page }).analyze();
+  expect(
+    panelResults.violations.map((violation) => violation.id),
+    'board settings dialog with the tag panel open',
+  ).toEqual([]);
 });
 
 test('the first Tab stop is a skip link, and it moves focus into main', async ({

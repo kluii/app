@@ -1,108 +1,150 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * K2-14 in a browser: a tag added through the editor's input takes a preset
- * colour from the chip's panel, and the card's chip carries it after a save and
- * a reload; a custom colour picked through the native colour input persists the
- * same way. "Use on every card with this tag" writes the board default that the
- * other cards already showing that tag pick up. The chip stays readable — the
- * contrast test covers the tint algebra.
+ * K2-14 in a browser, once tags belong to the board: a tag created on one card
+ * is coloured once in the board's tag panel and every card carrying it shows
+ * that colour; a rename in the panel renames it on every card at once; a
+ * delete in the panel removes it from every card. The colour never lives on
+ * the card — there is no per-card override left to test.
  */
-import { expect, test } from '@playwright/test';
-import { csrf, openBoard, uniqueUsername } from './support';
+import { expect, test, type Page } from '@playwright/test';
+import { openBoard, uniqueUsername } from './support';
 
-test('a tag added in the editor takes a preset colour that survives a save and a reload', async ({
+/** The card editor: open the card, switch to Edit, return the editor dialog. */
+async function openEditor(page: Page, cardId: string) {
+  await page.getByTestId(`card-${cardId}`).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Edit' }).click();
+  return page.getByRole('dialog');
+}
+
+/** Save the editor and close the read view that follows. */
+async function saveAndClose(page: Page, title: string) {
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
+  const read = page.getByRole('dialog');
+  await expect(read.getByRole('heading', { name: title })).toBeVisible();
+  await read.getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+}
+
+/** Open the board's settings dialog (Edit board) and wait for its tag panel. */
+async function openTagPanel(page: Page, boardId: string) {
+  await page.goto('/boards', { waitUntil: 'domcontentloaded' });
+  await page.getByTestId(`board-edit-${boardId}`).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTestId('tag-settings')).toBeVisible();
+  return dialog;
+}
+
+test('a tag coloured, renamed and deleted in the board panel reaches every card', async ({
   page,
   request,
 }) => {
-  const { cards, boardId } = await openBoard(page, request, uniqueUsername('tags'), ['Tagged']);
-  const card = cards[0];
-  if (!card) throw new Error('no card');
+  const { cards, boardId } = await openBoard(page, request, uniqueUsername('tags'), [
+    'Alpha',
+    'Bravo',
+  ]);
+  const [alpha, bravo] = cards;
+  if (!alpha || !bravo) throw new Error('no cards');
 
-  await page.getByTestId(`card-${card.id}`).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Edit' }).click();
-  const editor = page.getByRole('dialog');
-
-  // The input adds the tag on Enter, normalised to lowercase.
-  await editor.getByTestId('tag-add-input').fill('API');
+  // Create the tag on card Alpha through the editor: the name becomes a board
+  // tag immediately and lands on the card.
+  let editor = await openEditor(page, alpha.id);
+  await editor.getByTestId('tag-add-input').fill('Design');
   await editor.getByTestId('tag-add-input').press('Enter');
-  const chipButton = editor.getByTestId('tag-chip-api');
-  await expect(chipButton).toBeVisible();
+  await expect(editor.getByTestId('tag-option-design')).toHaveAttribute('aria-pressed', 'true');
+  await saveAndClose(page, 'Alpha');
 
-  // Clicking the chip opens its colour panel; the preset applies to the preview live.
-  await chipButton.click();
-  const panel = editor.getByTestId('tag-panel-api');
-  await expect(panel).toBeVisible();
+  // Card Bravo picks the same tag from the board's vocabulary, one click.
+  editor = await openEditor(page, bravo.id);
+  await editor.getByTestId('tag-option-design').click();
+  await expect(editor.getByTestId('tag-option-design')).toHaveAttribute('aria-pressed', 'true');
+  await saveAndClose(page, 'Bravo');
+
+  // Both cards carry the neutral chip now.
+  const board = page.getByTestId('board-scroll');
+  await expect(board.getByText('design', { exact: true })).toHaveCount(2);
+
+  // Colour it once in the board panel.
+  const panel = await openTagPanel(page, boardId);
+  await expect(panel.getByTestId('tag-row-design')).toBeVisible();
+  await expect(panel.getByTestId('tag-count-design')).toHaveText('2');
   const violet = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--tag-violet').trim(),
   );
-  await panel.getByTestId('swatch-api-violet').click();
-  await expect(panel.locator('.tag-chip')).toHaveAttribute(
+  await panel.getByTestId('tag-row-design-swatch-violet').click();
+  await expect(panel.getByTestId('tag-row-design').locator('.tag-chip')).toHaveAttribute(
     'style',
     new RegExp(`--tag:\\s*${violet}`, 'i'),
   );
-  await panel.getByTestId('board-wide-api').check();
-  await editor.getByRole('button', { name: 'Save' }).click();
 
-  // Saving returns to the read view of the same card, not to the board.
-  const read = page.getByRole('dialog');
-  await expect(read.getByRole('heading', { name: 'Tagged' })).toBeVisible();
-  await read.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  // Card B shows the same colour as card A: the colour lives on the board tag.
+  await page.goto(`/boards/${boardId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('board-scroll')).toBeVisible();
+  const chips = page.locator('.tag-chip', { hasText: 'design' });
+  await expect(chips).toHaveCount(2);
+  for (const chip of await chips.all()) {
+    const inline = await chip.getAttribute('style');
+    expect(inline ?? '').toMatch(new RegExp(`--tag:\\s*${violet}`, 'i'));
+  }
 
-  // After a reload the card's chip is the tag's own element, carrying its colour.
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  const chip = page.locator('.tag-chip', { hasText: 'api' }).first();
-  await expect(chip).toBeVisible();
-  const inline = await chip.getAttribute('style');
-  expect(inline ?? '').toContain('--tag');
-  expect(inline ?? '').toContain(violet);
+  // Rename it in the panel: both cards show the new name.
+  await openTagPanel(page, boardId);
+  const rename = page.getByTestId('tag-rename-design');
+  await rename.fill('ux');
+  await rename.press('Enter');
+  await expect(page.getByTestId('tag-row-ux')).toBeVisible();
+  await expect(page.getByTestId('tag-row-design')).toHaveCount(0);
+  await page.goto(`/boards/${boardId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('board-scroll')).toBeVisible();
+  await expect(page.locator('.tag-chip', { hasText: 'ux' })).toHaveCount(2);
+  await expect(page.locator('.tag-chip', { hasText: 'design' })).toHaveCount(0);
 
-  const defaults = (await (
-    await request.get(`/api/v1/boards/${boardId}/tag-colors`)
-  ).json()) as Record<string, string>;
-  expect(defaults.api?.toLowerCase()).toBe(violet.toLowerCase());
+  // Delete it in the panel, after one inline confirmation: both cards lose it.
+  await openTagPanel(page, boardId);
+  await page.getByTestId('tag-delete-ux').click();
+  const confirm = page.getByTestId('tag-delete-confirm-ux');
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toContainText('ux');
+  await expect(confirm).toContainText('2');
+  await page.getByTestId('tag-delete-yes-ux').click();
+  await expect(page.getByTestId('tag-row-ux')).toHaveCount(0);
+  await page.goto(`/boards/${boardId}`, { waitUntil: 'domcontentloaded' });
+  await expect(page.getByTestId('board-scroll')).toBeVisible();
+  await expect(page.locator('.tag-chip')).toHaveCount(0);
 });
 
-test('a custom colour picked through the colour input persists', async ({ page, request }) => {
-  const { cards } = await openBoard(page, request, uniqueUsername('tags'), ['Tagged']);
-  const card = cards[0];
-  if (!card) throw new Error('no card');
+test('a tag created in the board panel is offered in the card editor, with its colour', async ({
+  page,
+  request,
+}) => {
+  const { cards, boardId } = await openBoard(page, request, uniqueUsername('tags'), ['Alpha']);
+  const [alpha] = cards;
+  if (!alpha) throw new Error('no card');
 
-  // Give the card a tag through the API so the editor has one to colour.
-  const tagged = await request.patch(`/api/v1/cards/${card.id}`, {
-    headers: { 'x-klui-csrf': await csrf(request) },
-    data: { tags: [{ name: 'api' }] },
-  });
-  expect(tagged.ok()).toBeTruthy();
-  await page.reload({ waitUntil: 'domcontentloaded' });
+  // A board with no tags says so in the panel's empty state.
+  const panel = await openTagPanel(page, boardId);
+  await expect(panel.getByText('No tags yet')).toBeVisible();
 
-  await page.getByTestId(`card-${card.id}`).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Edit' }).click();
-  const editor = page.getByRole('dialog');
-  await editor.getByTestId('tag-chip-api').click();
-  const panel = editor.getByTestId('tag-panel-api');
-  await expect(panel).toBeVisible();
+  // Create one there, with a colour: it becomes a board tag immediately.
+  const amber = await page.evaluate(() =>
+    getComputedStyle(document.documentElement).getPropertyValue('--tag-amber').trim(),
+  );
+  await panel.getByTestId('tag-create-input').fill('urgent');
+  await panel.getByTestId('tag-create-swatch-amber').click();
+  await panel.getByRole('button', { name: 'Create' }).click();
+  await expect(panel.getByTestId('tag-row-urgent')).toBeVisible();
+  await expect(panel.getByTestId('tag-row-urgent').locator('.tag-chip')).toHaveAttribute(
+    'style',
+    new RegExp(`--tag:\\s*${amber}`, 'i'),
+  );
 
-  // The eyedropper opens the native colour input; the chosen hex applies live
-  // to the preview (the native value setter, so React sees the change).
-  await panel.getByTestId('color-input-api').evaluate((input: HTMLInputElement) => {
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-    set?.call(input, '#12ab34');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('change', { bubbles: true }));
-  });
-  await expect(panel.locator('.tag-chip')).toHaveAttribute('style', /--tag:\s*#12ab34/i);
-
-  await editor.getByRole('button', { name: 'Save' }).click();
-  const read = page.getByRole('dialog');
-  await expect(read.getByRole('heading', { name: 'Tagged' })).toBeVisible();
-  await read.getByRole('button', { name: 'Close' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-
-  await page.reload({ waitUntil: 'domcontentloaded' });
-  const chip = page.locator('.tag-chip', { hasText: 'api' }).first();
+  // The card editor lists it in its picker; picking it is one click and the
+  // card's chip carries the board colour after the save.
+  await page.goto(`/boards/${boardId}`, { waitUntil: 'domcontentloaded' });
+  const editor = await openEditor(page, alpha.id);
+  await editor.getByTestId('tag-option-urgent').click();
+  await expect(editor.getByTestId('tag-option-urgent')).toHaveAttribute('aria-pressed', 'true');
+  await saveAndClose(page, 'Alpha');
+  const chip = page.locator('.tag-chip', { hasText: 'urgent' }).first();
   await expect(chip).toBeVisible();
-  const inline = await chip.getAttribute('style');
-  expect(inline ?? '').toContain('--tag');
-  expect(inline ?? '').toMatch(/--tag:\s*#12ab34/i);
+  expect((await chip.getAttribute('style')) ?? '').toMatch(new RegExp(`--tag:\\s*${amber}`, 'i'));
 });
