@@ -36,7 +36,7 @@ export function CardMenu({
   const otherColumns = columns.filter((column) => column.id !== card.column_id);
 
   const item =
-    'flex h-8 w-full items-center rounded-sm px-2 text-left text-body-sm hover:bg-surface-2';
+    'flex h-8 w-full items-center rounded-key px-2 text-left text-body-sm hover:bg-surface-muted';
 
   return (
     <>
@@ -44,7 +44,7 @@ export function CardMenu({
         ref={trigger}
         variant="ghost"
         size="icon"
-        className="h-7 w-7 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 md:focus-visible:opacity-100"
+        className="h-7 w-7 shrink-0"
         aria-label={t('board.card.menu')}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -52,7 +52,7 @@ export function CardMenu({
         onClick={() => setOpen(!open)}
         data-testid={`card-menu-${card.id}`}
       >
-        <MoreHorizontal aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+        <MoreHorizontal aria-hidden className="h-4 w-4" strokeWidth={1.5} />
       </Button>
 
       <Popover
@@ -61,7 +61,7 @@ export function CardMenu({
         labelledBy={menuId}
         anchor={trigger}
         align="end"
-        className="w-52 p-1"
+        className="w-52"
       >
         <ul role="menu" id={menuId} aria-label={t('board.card.menu')}>
           <li role="none">

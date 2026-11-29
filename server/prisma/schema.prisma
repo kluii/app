@@ -309,6 +309,8 @@ model Board {
   id            String     @id
   owner_id      String
   name          String
+  description   String?
+  icon          String?
   slug          String
   visibility    Visibility @default(private)
   link_role     LinkRole   @default(none)
@@ -322,7 +324,7 @@ model Board {
   owner         User                   @relation("BoardOwner", fields: [owner_id], references: [id], onDelete: Cascade)
   members       BoardMember[]
   links         BoardLink[]
-  tag_colors    BoardTagColor[]
+  tags          Tag[]
   columns       Column[]
   cards         Card[]
   comments      Comment[]
@@ -370,17 +372,25 @@ model BoardLink {
   @@map("board_links")
 }
 
-/// The board-level default colour for a tag (D-21). Card-level override wins.
-model BoardTagColor {
-  id       String @id
-  board_id String
-  tag      String
-  color    String
+/// A tag is a **board entity**: one row per (board, name), one colour, and
+/// cards reference it through `card_tags` (D-21 revised). A card write never
+/// changes an existing tag's colour; renaming or recolouring is a board action
+/// and is visible on every card at once.
+model Tag {
+  id         String   @id
+  board_id   String
+  name       String
+  /// `#RRGGBB`, or null for the neutral chip.
+  color      String?
+  created_at DateTime @default(now())
+  updated_at DateTime @default(now()) @updatedAt
 
-  board Board @relation(fields: [board_id], references: [id], onDelete: Cascade)
+  board Board     @relation(fields: [board_id], references: [id], onDelete: Cascade)
+  cards CardTag[]
 
-  @@unique([board_id, tag])
-  @@map("board_tag_colors")
+  @@unique([board_id, name])
+  @@index([board_id])
+  @@map("tags")
 }
 
 // ── Content ──────────────────────────────────────────────────────────────────
@@ -427,14 +437,18 @@ model Card {
   @@map("cards")
 }
 
+/// The join between a card and a board tag. `position` keeps the card's tag
+/// order stable (0-based, by name at write time).
 model CardTag {
-  card_id String
-  name    String
-  color   String?
+  card_id  String
+  tag_id   String
+  position Int    @default(0)
 
   card Card @relation(fields: [card_id], references: [id], onDelete: Cascade)
+  tag  Tag  @relation(fields: [tag_id], references: [id], onDelete: Cascade)
 
-  @@id([card_id, name])
+  @@id([card_id, tag_id])
+  @@index([tag_id])
   @@map("card_tags")
 }
 

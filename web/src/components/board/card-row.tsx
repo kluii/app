@@ -1,13 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Check } from 'lucide-react';
+import { Calendar, Check, Undo2 } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
 import type { Card, Column } from '../../api/types';
 import { t } from '../../i18n';
 import { cn } from '../../lib/cn';
+import { formatDate } from '../../lib/format';
+import { atUsername } from '../../lib/username';
 import { Button } from '../ui/button';
 import { CardMenu } from './card-menu';
 import { TagChip } from './tag-chip';
 import { useCardDnd, type MoveRequest } from './use-card-dnd';
+
+/**
+ * The first 120 characters of a description, nothing more: the card is a fiche,
+ * and the description is a short passage of it. A long one is cut before the ellipsis
+ * so `word …` never reads as two spaces.
+ */
+export function snippet(description: string): string {
+  const head = description.slice(0, 120);
+  return description.length > 120 ? `${head.trimEnd()}…` : head;
+}
 
 /**
  * `--card`, 1 px `--border`, radius 4, padding 12 (DESIGN.md §7). The done tick
@@ -55,7 +67,11 @@ export function CardRow({
   onHoverEnd: () => void;
   onSettle: (cardId: string) => void;
 }) {
-  const due = card.due_at ? formatDue(card.due_at) : null;
+  const due = card.due_at ? formatDate(card.due_at) : null;
+  // A member is an identity, so it carries its at sign; `assignee_label` is
+  // whatever an anonymous author typed, and keeps saying exactly that.
+  const assignee =
+    card.assignee === null ? (card.assignee_label ?? null) : atUsername(card.assignee.username);
   const { ref, dragging, consumeDragClick } = useCardDnd({
     card,
     cards,
@@ -71,23 +87,31 @@ export function CardRow({
       data-dragging={dragging ? 'true' : undefined}
       data-settling={settling ? 'true' : undefined}
       className={cn(
-        'group relative rounded-sm',
-        lifted && 'rounded-sm outline-2 outline-dashed outline-focus outline-offset-2',
+        'group relative rounded-key',
+        lifted && 'rounded-key outline-2 outline-dashed outline-focus outline-offset-2',
       )}
     >
       <div
         className={cn(
-          'flex w-full flex-col gap-2 rounded-sm border border-border bg-card px-3 py-2.5',
+          'flex w-full flex-col gap-2 rounded-key border border-border bg-card p-3',
           'transition-colors duration-[var(--dur-fast)] group-hover:border-border-strong',
+          // Lifted by the keyboard, the card is printed on the plate in place
+          // (brief §4.4): the scope re-points the card's tokens, so the title,
+          // the tags and the date keep their contrast on `--plate`. Only one
+          // card can be lifted at a time — never two plates on screen.
+          lifted && 'card-plate text-plate-ink',
         )}
       >
-        <span className="flex items-start gap-1.5">
+        <span className="flex items-start gap-2">
           {card.done ? (
             <span
               aria-hidden
-              className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm bg-ink text-primary-foreground"
+              className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-key bg-ink text-primary-foreground"
             >
-              <Check size={12} strokeWidth={2.5} />
+              {/* The one glyph allowed a heavier stroke: a 12 px tick inside a
+                  16 px filled pastille disappears at 1.5, and it is the only
+                  filled icon in the app (DESIGN.md §10). */}
+              <Check size={12} strokeWidth={2} />
             </span>
           ) : null}
           <span
@@ -102,22 +126,38 @@ export function CardRow({
           </span>
         </span>
 
-        {card.tags.length > 0 || due || card.assignee || card.assignee_label ? (
-          <span className="flex flex-wrap items-center gap-1.5">
+        {/* The description's opening passage, in the mono voice: content, so it
+            is read, not hidden. Three lines at 12 px mono in a 270 px card is
+            about what 120 characters need, so the cut is the visible end and
+            not a clamp one line in. The clamp only caps: a short description
+            stays one line tall. */}
+        {card.description ? (
+          <p className="line-clamp-3 text-mono-sm text-ink-subtle">{snippet(card.description)}</p>
+        ) : null}
+
+        {card.tags.length > 0 ? (
+          <span className="flex flex-wrap gap-1">
             {card.tags.map((tag) => (
-              <TagChip key={tag.name} tag={tag} />
+              <TagChip key={tag.id} tag={tag} />
             ))}
+          </span>
+        ) : null}
+
+        {due || assignee ? (
+          <span className="flex h-4 items-center justify-between gap-2">
             {due ? (
-              <span className="font-mono text-mono-sm text-ink-subtle" title={card.due_at ?? ''}>
+              <span
+                className="flex items-center gap-1 font-mono text-mono-sm tabular-nums text-ink-muted"
+                title={card.due_at ?? ''}
+              >
+                <Calendar aria-hidden size={12} strokeWidth={1.5} />
                 {due}
               </span>
             ) : null}
-            {card.assignee ? (
-              <span className="font-mono text-mono-sm text-ink-subtle">
-                {card.assignee.username}
+            {assignee ? (
+              <span className="ml-auto max-w-24 truncate font-mono text-mono-sm text-ink-subtle">
+                {assignee}
               </span>
-            ) : card.assignee_label ? (
-              <span className="font-mono text-mono-sm text-ink-subtle">{card.assignee_label}</span>
             ) : null}
           </span>
         ) : null}
@@ -125,7 +165,9 @@ export function CardRow({
 
       {/* The card opens from anywhere on the row; the tick and the menu stop
           propagation on pointerdown so they never arm a drag
-          (docs/features/board-interaction.md §1.6). */}
+          (docs/features/board-interaction.md §1.6). The two controls sit in the
+          top-right corner and appear on hover, on keyboard focus inside the
+          card, and on a touch screen, where there is no hover. */}
       <button
         ref={ref}
         type="button"
@@ -139,7 +181,7 @@ export function CardRow({
         data-testid={`card-${card.id}`}
         aria-label={t('board.card.openNamed', { title: card.title })}
         aria-describedby={canMove ? `card-move-hint-${card.id}` : undefined}
-        className="absolute inset-0 cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="absolute inset-0 cursor-pointer rounded-key focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       >
         {canMove ? (
           <span id={`card-move-hint-${card.id}`} className="sr-only">
@@ -148,7 +190,9 @@ export function CardRow({
         ) : null}
       </button>
 
-      <div className="absolute right-1 top-1 z-10 flex items-center gap-0.5">
+      <div className="absolute right-1 top-1 z-10 flex items-center gap-0.5 opacity-100 [@media(pointer:coarse)]:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+        {/* One glyph, one meaning: the done card carries the filled tick at the
+            left of its title, so reopening is an arrow, never a second check. */}
         {card.done && canTick ? (
           <Button
             variant="ghost"
@@ -159,7 +203,7 @@ export function CardRow({
             onPointerDown={(event) => event.stopPropagation()}
             onClick={onToggleDone}
           >
-            <Check aria-hidden className="h-4 w-4" strokeWidth={1.75} />
+            <Undo2 aria-hidden className="h-4 w-4" strokeWidth={1.5} />
           </Button>
         ) : null}
         <CardMenu
@@ -174,13 +218,4 @@ export function CardRow({
       </div>
     </li>
   );
-}
-
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-/** `28 Nov`, in the browser's locale-agnostic short form the design asks for. */
-function formatDue(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return `${date.getDate()} ${MONTHS[date.getMonth()] ?? ''}`;
 }

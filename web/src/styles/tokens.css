@@ -4,7 +4,10 @@
  * (DESIGN.md §15). Every value below is measured in
  * web/test/contrast.test.ts against the surfaces it actually sits on.
  *
- * The palette is the landing page's: warm graphite, warm paper, one serif.
+ * The palette is the landing page's: a neutral ramp — every surface and seam
+ * within max(R,G,B) − min(R,G,B) ≤ 3 of grey, measured in
+ * web/test/contrast.test.ts — with the plate as the only warm surface.
+ * One serif, Newsreader, announces.
  */
 
 /* ── The three families ────────────────────────────────────────────────────
@@ -39,39 +42,43 @@
 :root {
   color-scheme: dark;
 
-  /* surfaces: a step, not a shadow (§5) */
-  --canvas: #121110;
-  --column: #171514;
-  --card: #201e1c;
-  --surface: #1a1817;
-  --surface-2: #242220;
-  --surface-muted: #2a2724;
+  /* surfaces: a step, not a shadow (§5) — the landing's neutral ramp */
+  --canvas: #0b0b0c;
+  --surface: #121213;
+  --surface-2: #171718;
+  --surface-muted: #1e1e1f;
+  --surface-raised: #242425;
+  --column: var(--surface-2);
+  --card: var(--surface-muted);
 
   /* seams */
-  --border: #302d29;
-  --border-strong: #46413a;
-  /* #6e675c measured 2.83:1 against --surface-2, under the 3:1 the control
-     boundary owes its surface; raised by two steps of lightness (3.25:1). */
-  --control-border: #767065;
+  --border: #2a2a2c;
+  --border-strong: #3f3f42;
+  /* #78787c keeps ≥ 3:1 on every surface (worst 3.53:1 on --surface-raised) */
+  --control-border: #78787c;
 
   /* ink */
-  --ink: #f4f1eb;
-  --ink-muted: #ada79e;
-  --ink-subtle: #948e85;
+  --ink: #f5f5f5;
+  --ink-muted: #a3a3a3;
+  --ink-subtle: #8c8c8c;
 
   /* the accent is the ink */
-  --primary: #f5f2ec;
-  --primary-hover: #fffdf8;
-  --primary-foreground: #14120f;
+  --primary: #f5f5f5;
+  --primary-hover: #ffffff;
+  --primary-foreground: #0e0e10;
 
-  /* the inverted plate: a menu header, a printed rule */
+  /* the plate: the only warm surface, the landing's paper */
   --plate: #e9e5dd;
   --plate-ink: #14120f;
+  --plate-muted: #5f5a52;
+  /* the hairline that separates the auth mat from its frame: 20% of the
+     plate's own legend colour over the plate */
+  --plate-rule: color-mix(in srgb, var(--plate-muted) 20%, var(--plate));
 
   --danger: #e8836f;
-  --focus: #f5f2ec;
-  --selection: #2e2b27;
-  --insert-line: #f5f2ec;
+  --focus: #f5f5f5;
+  --selection: #333336;
+  --insert-line: var(--plate);
 
   /* tag tints (D-21): capped so any hue keeps the label readable */
   --tag-tint: 18%;
@@ -88,47 +95,71 @@
   --tag-violet: #a78bfa;
   --tag-pink: #f472b6;
 
+  /* agent marks: identification, not decoration. The seven marks a settings
+     dropdown shows are the vendors' own logos, so this is the one place a
+     brand hue is allowed to appear. The values are the publisher's, verbatim:
+     Anthropic terracotta, Mistral orange, Pi blue, and the Gemini gradient.
+     ChatGPT's knot and OpenCode's two paths carry no colour of their own —
+     they draw in `currentColor`. */
+  --mark-claude: #d97757;
+  --mark-mistral: #fa520f;
+  --mark-pi: #7ba1c0;
+  --mark-gemini-from: #4285f4;
+  --mark-gemini-mid: #9b72cb;
+  --mark-gemini-to: #d96570;
+  /* The Nous wing file is #0000f2, which sinks into the dark tile. It keeps its
+     own ink and is lightened under the dark theme only; in light it is the
+     blue the publisher drew. */
+  --mark-hermes-filter: brightness(1.9);
+
   /* geometry (DESIGN.md §4): the off-scale sizes the app needs */
   --size-column: 288px;
-  --size-card: 272px;
+  /* 288 − 2 of column border − 16 of column padding: the card fills the well */
+  --size-card: 270px;
   --size-dialog: 560px;
   --size-dialog-wide: 640px;
   --size-content: 1440px;
 
-  /* one shadow, overlays only */
+  /* two shadows, overlays and the phone sheet only; the active row and the
+     dark primary button get a 1 px inset highlight instead (brief §5.2) */
   --shadow-overlay: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --shadow-sheet: 0 -8px 40px rgba(0, 0, 0, 0.55);
+  --shadow-active: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --scrim: rgba(0, 0, 0, 0.64);
 }
 
 [data-theme="light"] {
   color-scheme: light;
 
-  --canvas: #f7f5f0;
-  --column: #ebe7de;
+  --canvas: #f5f5f4;
+  --surface: #f8f8f7;
+  --surface-2: #ebebe9;
+  --surface-muted: #e4e4e1;
   --card: #ffffff;
-  --surface: #fcfbf7;
-  --surface-2: #f3efe7;
-  --surface-muted: #e8e3d8;
+  --surface-raised: #ffffff;
+  --column: var(--surface-2);
 
-  --border: #d9d3c6;
-  --border-strong: #b5ae9e;
-  --control-border: #7a7365;
+  --border: #dadad7;
+  --border-strong: #bcbcba;
+  --control-border: #77777a;
 
   --ink: #14120f;
-  --ink-muted: #5b564d;
-  --ink-subtle: #635e54;
+  --ink-muted: #5f5a52;
+  --ink-subtle: #68645b;
 
   --primary: #14120f;
   --primary-hover: #000000;
-  --primary-foreground: #fffdf8;
+  --primary-foreground: #f5f5f5;
 
   --plate: #14120f;
-  --plate-ink: #f7f5f0;
+  --plate-ink: #f5f5f5;
+  --plate-muted: #a19c92;
+  --plate-rule: color-mix(in srgb, var(--plate-muted) 20%, var(--plate));
 
   --danger: #a33a22;
   --focus: #14120f;
-  --selection: #e4dfd3;
-  --insert-line: #14120f;
+  --selection: #dadad7;
+  --insert-line: var(--plate);
 
   --tag-tint: 12%;
   --tag-slate: #64748b;
@@ -144,7 +175,12 @@
   --tag-violet: #7c3aed;
   --tag-pink: #db2777;
 
+  /* the Nous wing is legible as drawn on the light tile */
+  --mark-hermes-filter: none;
+
   --shadow-overlay: 0 10px 30px rgba(20, 18, 15, 0.12);
+  --shadow-sheet: 0 -8px 40px rgba(0, 0, 0, 0.55);
+  --shadow-active: none;
   --scrim: rgba(20, 18, 15, 0.32);
 }
 
@@ -160,6 +196,7 @@
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-surface-muted: var(--surface-muted);
+  --color-surface-raised: var(--surface-raised);
 
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
@@ -175,15 +212,25 @@
 
   --color-plate: var(--plate);
   --color-plate-ink: var(--plate-ink);
+  --color-plate-muted: var(--plate-muted);
+  --color-plate-rule: var(--plate-rule);
 
   --color-danger: var(--danger);
   --color-focus: var(--focus);
   --color-selection: var(--selection);
   --color-insert-line: var(--insert-line);
 
-  /* 8 px for surfaces and inputs, a pill for controls; the 4 px step is gone. */
+  /* The spacing step, in px rather than rem: the root font size is the body
+     type token (16 px), so a rem-derived step would move with the type scale.
+     In px, `p-3` is 12 and `h-14` is 56 at any root size. */
+  --spacing: 4px;
+
+  /* One radius scale, nested so the radii add up (unslop §7, brief §5.2):
+     4 px is the key — a badge, a label, a card inside a column, an item
+     inside a menu; 8 px is a surface or a control; the pill is the avatar
+     alone, because pills are a site-only device on the landing. */
+  --radius-key: 4px;
   --radius-sm: 8px;
-  --radius-md: 8px;
   --radius-full: 9999px;
 
   --width-column: var(--size-column);
@@ -198,64 +245,74 @@
 
   --container-content: var(--size-content);
 
-  /* Type scale (§3): text-display … text-mono-sm. Family is a utility
+  /* Type scale (§3): text-h1 … text-mono-sm. Family is a utility
      (`font-display`), because a Tailwind text token cannot carry one. */
-  --text-display: 44px;
-  --text-display--line-height: 1.05;
-  --text-display--letter-spacing: -0.025em;
-  --text-display--font-weight: 400;
-
   --text-h1: 32px;
-  --text-h1--line-height: 1.1;
-  --text-h1--letter-spacing: -0.02em;
+  --text-h1--line-height: 1.15;
+  --text-h1--letter-spacing: var(--tracking-serif);
   --text-h1--font-weight: 400;
 
   --text-h2: 24px;
   --text-h2--line-height: 1.2;
-  --text-h2--letter-spacing: -0.015em;
+  --text-h2--letter-spacing: var(--tracking-serif);
   --text-h2--font-weight: 400;
 
-  --text-h3: 18px;
-  --text-h3--line-height: 1.3;
-  --text-h3--letter-spacing: 0.01em;
+  --text-h3: 16px;
+  --text-h3--line-height: 1.5;
+  --text-h3--letter-spacing: var(--tracking-body);
   --text-h3--font-weight: 500;
 
-  --text-body: 15px;
-  --text-body--line-height: 1.6;
-  --text-body--letter-spacing: 0.01em;
+  --text-body: 16px;
+  --text-body--line-height: 1.65;
+  --text-body--letter-spacing: var(--tracking-body);
   --text-body--font-weight: 400;
 
-  --text-body-sm: 13px;
+  --text-body-sm: 14px;
   --text-body-sm--line-height: 1.5;
-  --text-body-sm--letter-spacing: 0.02em;
+  --text-body-sm--letter-spacing: var(--tracking-small);
   --text-body-sm--font-weight: 400;
 
-  --text-label: 12px;
+  --text-label: 13px;
   --text-label--line-height: 1.4;
-  --text-label--letter-spacing: 0.05em;
+  --text-label--letter-spacing: var(--tracking-label);
   --text-label--font-weight: 500;
 
-  --text-mono: 12px;
+  --text-mono: 13px;
   --text-mono--line-height: 1.5;
   --text-mono--letter-spacing: 0;
   --text-mono--font-weight: 400;
 
-  --text-mono-sm: 11px;
+  --text-mono-sm: 12px;
   --text-mono-sm--line-height: 1.4;
-  --text-mono-sm--letter-spacing: 0.02em;
+  --text-mono-sm--letter-spacing: var(--tracking-body);
   --text-mono-sm--font-weight: 400;
+}
 
-  /* a column header is small caps with air, not a title */
-  --tracking-caps: 0.08em;
+/* ── Tracking ──────────────────────────────────────────────────────────────
+ * Positive tracking is the landing's signature, and it is a token: a
+ * component never writes `letter-spacing` (brief §5.2). Serif runs tighter
+ * than the sans at every size it is allowed to appear at.
+ */
+:root {
+  --tracking-body: 0.02em;
+  --tracking-small: 0.04em;
+  --tracking-label: 0.05em;
+  --tracking-serif: -0.015em;
 }
 
 /* ── Motion ────────────────────────────────────────────────────────────────
- * Three values, no more: a hover, a drop, and the curve both use.
+ * One curve, four durations (brief §5.2), and the curve is the landing's. A
+ * hover or a press takes --dur-fast; a surface that opens over the page takes
+ * --dur-base; the single entrance takes --dur-enter, with --stagger between the
+ * six siblings it is allowed to carry. There is no fifth value: a component
+ * that wants another speed is wrong, not short of a token.
  */
 :root {
-  --dur-fast: 120ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 140ms;
   --dur-base: 180ms;
-  --ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+  --dur-enter: 320ms;
+  --stagger: 40ms;
 }
 
 @layer base {
@@ -281,10 +338,17 @@
     outline-offset: 2px;
   }
 
+  /* The tokens collapse to 0.01 ms under `reduce`, not to 0: a transition of
+     exactly zero fires no `transitionend`. The delay goes to 0 with them —
+     otherwise a staggered entrance would hold six elements invisible for 200 ms
+     before showing them, which is the motion it was asked to drop. The scrim
+     of a dialog is a pseudo-element, so it is named here too. */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
-    *::after {
+    *::after,
+    ::backdrop {
+      animation-delay: 0s !important;
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
@@ -307,13 +371,60 @@
     color: var(--ink);
   }
 
-  .tag-chip__bar {
-    background-color: var(--tag);
+  /* The plate scope (brief §8): a card being held — the drag ghost, the
+     keyboard-lifted row — is printed on the plate, so its descendants read
+     the plate's tokens. A tag chip (which mixes its hue into `--card`) and a
+     date stay legible with no special class. `--surface-2` and
+     `--primary-foreground` are re-pointed for the same reason: the plain tag
+     chip's fill and the done tick's glyph sit on the plate too. Under forced
+     colors the plate keeps the system pair. */
+  .card-plate {
+    --card: var(--plate);
+    --ink: var(--plate-ink);
+    --ink-muted: var(--plate-muted);
+    --ink-subtle: var(--plate-muted);
+    --border: var(--plate-muted);
+    --surface-2: var(--plate);
+    --primary-foreground: var(--plate);
   }
 
+  @media (forced-colors: active) {
+    .card-plate {
+      background-color: Canvas;
+      color: CanvasText;
+    }
+  }
+
+  /* The top-layer box is a frame, not a surface: the platform places it, it owns
+     the scrim, and it carries no paint of its own. The surface and its 180 ms
+     entrance live on the body inside (see the motion rules below), because a
+     transition on a top-layer element only runs with `@starting-style` or a
+     second rendered frame, where an animation on the body restarts by itself
+     each time the dialog is displayed. */
   .dialog-panel {
     width: var(--size-dialog);
     max-width: calc(100vw - 2rem);
+    max-height: calc(100dvh - 4rem);
+    /* Tailwind v4's preflight zeroes `margin` on every element, which overrides
+       the UA's `margin: auto` on a modal <dialog>: with `inset: 0` and no auto
+       margin, the panel pins to the top-left corner. Auto margins are what
+       centre it on both axes; the phone sheet in app.css overrides this. */
+    margin: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+
+  /* The card detail reads 640 wide; every other panel stays at 560. The class
+     lands on the <dialog> frame (dialog.tsx `wide`), never on the body. */
+  .dialog-panel.dialog-wide {
+    width: var(--size-dialog-wide);
+  }
+
+  .dialog-body {
+    max-height: calc(100dvh - 4rem);
+    overflow-y: auto;
     box-shadow: var(--shadow-overlay);
   }
 
@@ -321,19 +432,89 @@
     background-color: var(--scrim);
   }
 
+  /* ── One entrance, one reveal ─────────────────────────────────────────────
+   * `enter`: what arrives once — a screen the app navigated to, never the screen
+   * a document load painted (`lib/entrance.ts` says which, and why that one
+   * stands still). `enter-stagger` gives the same 8 px rise to up to six
+   * siblings, 40 ms apart, then stops counting: a seventh column is not 280 ms
+   * late.
+   *
+   * `reveal-menu` is a menu or a popover (6 px, from its anchor), `reveal-panel`
+   * a dialog or a phone sheet (8 px), both at --dur-base, and the scrim fades
+   * with the panel. Nothing else animates on load.
+   *
+   * These are animations rather than transitions on purpose: a popover, a
+   * `<dialog>` and a sheet are `display: none` until they open, and an animation
+   * declared on an element that is rendered again restarts, where a transition
+   * would need a starting-style frame. `backwards` holds the first frame through
+   * the stagger, and releases the element once it lands, so a finished entrance
+   * never overrides a hover or a press later.
+   */
+  .enter {
+    animation: rise-8 var(--dur-enter) var(--ease) backwards;
+  }
+
+  .enter-stagger > * {
+    animation: rise-8 var(--dur-enter) var(--ease) backwards;
+  }
+
+  .enter-stagger > *:nth-child(2) {
+    animation-delay: calc(var(--stagger) * 1);
+  }
+
+  .enter-stagger > *:nth-child(3) {
+    animation-delay: calc(var(--stagger) * 2);
+  }
+
+  .enter-stagger > *:nth-child(4) {
+    animation-delay: calc(var(--stagger) * 3);
+  }
+
+  .enter-stagger > *:nth-child(5) {
+    animation-delay: calc(var(--stagger) * 4);
+  }
+
+  .enter-stagger > *:nth-child(n + 6) {
+    animation-delay: calc(var(--stagger) * 5);
+  }
+
+  .reveal-menu {
+    animation: rise-6 var(--dur-base) var(--ease) backwards;
+  }
+
+  .reveal-panel {
+    animation: rise-8 var(--dur-base) var(--ease) backwards;
+  }
+
+  dialog.dialog-panel[open]::backdrop {
+    animation: fade-in var(--dur-base) var(--ease) backwards;
+  }
+
+  @keyframes rise-8 {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
+  @keyframes rise-6 {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  /* Ten frames stacked in one cell; each is visible for one step of the cycle.
+     The two numbers are the frame and the cycle, so the delays are arithmetic
+     rather than ten more durations the motion scale does not own. */
+
   /* The card panel is the one wide dialog (DESIGN.md §7). */
-  .dialog-panel--wide {
-    width: var(--size-dialog-wide);
-  }
-
-  /* A popover rises 6 px and fades in over --dur-base. Closing is instant: a
-     UA-hidden popover has no box left to animate, and a static frame is fine. */
-  .popover-rise {
-    transition:
-      opacity var(--dur-base) var(--ease),
-      translate var(--dur-base) var(--ease);
-  }
-
   /* A hue swatch wears the same tint and line as the chip it will colour. */
   .tag-swatch {
     --tag-bg: color-mix(in srgb, var(--tag) var(--tag-tint), var(--card));
@@ -350,8 +531,10 @@
     background-color: var(--tag);
   }
 
-  /* Ten frames stacked in one cell; each is visible for 80 of 800 ms. */
   .spinner {
+    --spinner-step: 80ms;
+    --spinner-cycle: 800ms;
+
     position: relative;
     width: 1ch;
     height: 1.4em;
@@ -361,47 +544,43 @@
     position: absolute;
     inset: 0;
     opacity: 0;
-    animation: spinner-frame 800ms steps(1, end) infinite;
-  }
-
-  .spinner > span:nth-child(1) {
-    animation-delay: 0ms;
+    animation: spinner-frame var(--spinner-cycle) steps(1, end) infinite;
   }
 
   .spinner > span:nth-child(2) {
-    animation-delay: 80ms;
+    animation-delay: var(--spinner-step);
   }
 
   .spinner > span:nth-child(3) {
-    animation-delay: 160ms;
+    animation-delay: calc(var(--spinner-step) * 2);
   }
 
   .spinner > span:nth-child(4) {
-    animation-delay: 240ms;
+    animation-delay: calc(var(--spinner-step) * 3);
   }
 
   .spinner > span:nth-child(5) {
-    animation-delay: 320ms;
+    animation-delay: calc(var(--spinner-step) * 4);
   }
 
   .spinner > span:nth-child(6) {
-    animation-delay: 400ms;
+    animation-delay: calc(var(--spinner-step) * 5);
   }
 
   .spinner > span:nth-child(7) {
-    animation-delay: 480ms;
+    animation-delay: calc(var(--spinner-step) * 6);
   }
 
   .spinner > span:nth-child(8) {
-    animation-delay: 560ms;
+    animation-delay: calc(var(--spinner-step) * 7);
   }
 
   .spinner > span:nth-child(9) {
-    animation-delay: 640ms;
+    animation-delay: calc(var(--spinner-step) * 8);
   }
 
   .spinner > span:nth-child(10) {
-    animation-delay: 720ms;
+    animation-delay: calc(var(--spinner-step) * 9);
   }
 
   @keyframes spinner-frame {
@@ -451,8 +630,9 @@
 }
 
 [data-drop-active="true"] {
-  background-color: var(--surface-2);
-  outline: 1px solid var(--border-strong);
+  /* The target column steps up by its border alone: no fill change, the
+     insertion line already says where the card will land. */
+  border-color: var(--border-strong);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -460,7 +640,7 @@
   [data-drop-active="true"] {
     transition:
       opacity var(--dur-fast) var(--ease),
-      background-color var(--dur-fast) var(--ease);
+      border-color var(--dur-fast) var(--ease);
   }
 
   .insert-line {
@@ -521,13 +701,6 @@
     --ink-muted: #1f2937;
     --ink-subtle: #374151;
     --border: #d1d5db;
-  }
-}
-
-@starting-style {
-  .popover-rise:popover-open {
-    opacity: 0;
-    translate: 0 6px;
   }
 }
 

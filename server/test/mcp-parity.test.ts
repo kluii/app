@@ -119,6 +119,7 @@ describe('every tool has a rate-limit bucket', () => {
       'get_card',
       'list_boards',
       'list_comments',
+      'list_tags',
       'search_cards',
       'whoami',
     ]);

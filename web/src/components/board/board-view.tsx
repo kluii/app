@@ -1,28 +1,39 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Copy, Plus, Settings2 } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Copy, Lock, Plus, Settings2, Tag } from 'lucide-react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../../api/client';
 import { failureMessage } from '../../lib/api-error';
+import { cn } from '../../lib/cn';
+import { useArrival } from '../../lib/entrance';
 import type { Board, BoardState, Caller, Card, Column } from '../../api/types';
 import { t } from '../../i18n';
 import { applyCardFrame, cardIdOf, envelopeOf, dropCard, isCardEvent } from '../../data/boards';
 import { connectBoardStream, type LiveStatus } from '../../data/live';
 import { queryKeys } from '../../lib/query-client';
-import { Button } from '../ui/button';
-import { Chip } from '../ui/chip';
+import { Button, buttonVariants } from '../ui/button';
 import { DropdownItem, DropdownMenu, DropdownSeparator } from '../ui/dropdown-menu';
+import { EmptySlot } from '../ui/empty-slot';
 import { Input } from '../ui/input';
 import { useToast } from '../ui/toast';
 import { ActivityDialog } from './activity-dialog';
 import { BoardDataDialog } from './board-data-dialog';
 import { DeleteBoardDialog } from './delete-board-dialog';
-import { ActiveFilters, BoardFilters, NO_FILTERS, matches, type Filters } from './board-filters';
+import {
+  ActiveFilters,
+  BoardFilters,
+  NO_FILTERS,
+  matches,
+  pruneFilters,
+  type Filters,
+} from './board-filters';
 import { CardPanel, cardFromState } from './card-panel';
 import { CardRow } from './card-row';
 import { MembersDialog } from './members-dialog';
 import { ShareDialog } from './share-dialog';
+import { TagSettings } from './tag-settings';
+import { Dialog } from '../ui/dialog';
 import { ModerationDialog } from './moderation-dialog';
 import { useColumnDroppable, type MoveRequest } from './use-card-dnd';
 import { useKeyboardDrag } from './use-keyboard-drag';
@@ -33,10 +44,11 @@ type Composer =
 
 /**
  * Board > column > card, nothing else (DESIGN.md §5). Columns size to their
- * content and align to the top of the rail; the rail scrolls horizontally, the
- * page does not.
+ * content and align to the rail's top; the page scrolls vertically as one, the
+ * rail scrolls horizontally.
  */
 export function BoardView({ boardId }: { boardId: string }) {
+  const arrived = useArrival();
   const [composer, setComposer] = useState<Composer>({ kind: 'closed' });
   const [activityOpen, setActivityOpen] = useState(false);
   const [dataOpen, setDataOpen] = useState(false);
@@ -59,6 +71,20 @@ export function BoardView({ boardId }: { boardId: string }) {
     refetchInterval: live === 'open' ? false : 15_000,
     retry: false,
   });
+
+  // The board's tag vocabulary: the card editors pick from it and the filter
+  // panel lists it, so a rename or a delete lands here first.
+  const boardTags = useQuery({
+    queryKey: queryKeys.tags(boardId),
+    queryFn: () => api.listTags(boardId),
+  });
+  const tagNames = useMemo(
+    () => (boardTags.data?.items ?? []).map((tag) => tag.name),
+    [boardTags.data],
+  );
+  // A filter naming a tag that no longer exists is dropped silently; a
+  // renamed tag keeps its selection only while the name still exists.
+  const effectiveFilters = useMemo(() => pruneFilters(filters, tagNames), [filters, tagNames]);
 
   useEffect(() => {
     const handle = connectBoardStream({
@@ -204,9 +230,11 @@ export function BoardView({ boardId }: { boardId: string }) {
 
   return (
     <BoardFrame
+      arrived={arrived}
       boardState={state.data}
-      filters={filters}
+      filters={effectiveFilters}
       onFiltersChange={setFilters}
+      boardTagNames={tagNames}
       onOpenCard={(card) => setComposer({ kind: 'open', cardId: card.id })}
       onAddCard={(columnId) => setComposer({ kind: 'create', columnId })}
       onOpenActivity={() => setActivityOpen(true)}
@@ -398,9 +426,11 @@ function Unreadable() {
 }
 
 function BoardFrame({
+  arrived,
   boardState,
   filters,
   onFiltersChange,
+  boardTagNames,
   onOpenCard,
   onAddCard,
   onOpenActivity,
@@ -420,9 +450,12 @@ function BoardFrame({
   announcement,
   children,
 }: {
+  arrived: boolean;
   boardState: BoardState;
   filters: Filters;
   onFiltersChange: (next: Filters) => void;
+  /** The board's tag names, from the tags query — the filter list's source. */
+  boardTagNames: string[];
   onOpenCard: (card: Card) => void;
   onAddCard: (columnId: string) => void;
   onOpenActivity: () => void;
@@ -450,71 +483,103 @@ function BoardFrame({
   const filtering = visible.length !== cards.length;
 
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-2">
-        <div className="flex min-w-0 items-center gap-3">
-          <BoardName board={board} canRename={caller.can_manage} />
-          <span data-testid="caller-chip">
-            <Chip>{callerLabel(caller)}</Chip>
-          </span>
-          <Chip>{t(`board.visibility.${board.visibility}`)}</Chip>
-          {board.closed_at === null ? null : (
-            <span data-testid="board-closed-chip">
-              <Chip>{t('board.closed.chip')}</Chip>
-            </span>
-          )}
-          {live === 'closed' ? (
-            <span className="font-mono text-mono-sm text-ink-subtle" data-testid="board-live">
-              {t('common.label.reconnecting')}
-            </span>
-          ) : null}
-          {board.closed_at === null ? null : (
-            <Link
-              className="inline-flex h-7 items-center rounded-full border border-border bg-surface-2 px-3 text-label text-ink hover:bg-surface-muted"
-              to="/boards/$boardId/summary"
-              params={{ boardId: board.id }}
-              data-testid="open-board-summary"
-            >
-              {t('board.summary.open')}
-            </Link>
-          )}
+    // 12 px of canvas between the shell's header and the bar: the board is a
+    // block in the document, not a frame — it grows with its tallest column
+    // and the page scrolls it as one. The band is above the bar, so the bar
+    // keeps the page's one hairline at its bottom.
+    <div className="mt-3">
+      {/* One 56 px bar: the name, then the meta 12 px away, then the filters
+          and the settings. On a phone the same children stack on two rows — the
+          grid in app.css places them. */}
+      <header
+        data-testid="board-bar"
+        className="board-bar flex h-14 items-center justify-between gap-4 border-b border-border bg-canvas px-6"
+      >
+        <div className="board-bar-left flex min-w-0 flex-1 items-center gap-3">
+          <div data-testid="board-bar-row1" className="board-bar-title min-w-0">
+            <BoardName board={board} canRename={caller.can_manage} />
+          </div>
+          {/* Meta is a line of text, not a row of chips: mono, one `·`, the role
+              first. `caller-chip` stays on the span that carries the role, which
+              is what the shared-affordances test reads. */}
+          <div
+            data-testid="board-bar-row2"
+            className="board-bar-meta flex min-w-0 items-center gap-3"
+          >
+            <p className="flex shrink-0 items-center gap-2 whitespace-nowrap font-mono text-mono-sm text-ink-muted">
+              <span data-testid="caller-chip">{callerLabel(caller)}</span>
+              <span aria-hidden="true">·</span>
+              <span>{t(`board.visibility.${board.visibility}`)}</span>
+            </p>
+            {board.closed_at === null ? null : (
+              <span
+                data-testid="board-closed-chip"
+                className="flex shrink-0 items-center gap-1 whitespace-nowrap font-mono text-mono-sm text-ink-muted"
+              >
+                <Lock aria-hidden size={12} strokeWidth={1.5} />
+                {t('board.closed.chip')}
+              </span>
+            )}
+            {live === 'closed' ? (
+              <span
+                className="shrink-0 whitespace-nowrap font-mono text-mono-sm text-ink-subtle"
+                data-testid="board-live"
+              >
+                {t('common.label.reconnecting')}
+              </span>
+            ) : null}
+            {board.closed_at === null ? null : (
+              <Link
+                to="/boards/$boardId/summary"
+                params={{ boardId: board.id }}
+                data-testid="open-board-summary"
+                className={cn(buttonVariants({ variant: 'secondary', size: 'sm' }))}
+              >
+                {t('board.summary.open')}
+              </Link>
+            )}
+          </div>
         </div>
-        <div className="flex items-center gap-2">
-          <BoardFilters
-            filters={filters}
-            onChange={onFiltersChange}
-            cards={cards}
-            members={members}
-            shown={visible.length}
-          />
-          <BoardSettingsMenu
-            boardState={boardState}
-            onOpenShare={onOpenShare}
-            onOpenMembers={onOpenMembers}
-            onOpenActivity={onOpenActivity}
-            onOpenData={onOpenData}
-            onOpenModeration={onOpenModeration}
-            onOpenDelete={onOpenDelete}
-          />
+        <div className="board-bar-right flex items-center gap-2">
+          <div className="board-bar-filters flex items-center gap-2">
+            <BoardFilters
+              filters={filters}
+              onChange={onFiltersChange}
+              boardTags={boardTagNames}
+              cards={cards}
+              members={members}
+            />
+          </div>
+          <div className="board-bar-settings">
+            <BoardSettingsMenu
+              boardState={boardState}
+              onOpenShare={onOpenShare}
+              onOpenMembers={onOpenMembers}
+              onOpenActivity={onOpenActivity}
+              onOpenData={onOpenData}
+              onOpenModeration={onOpenModeration}
+              onOpenDelete={onOpenDelete}
+            />
+          </div>
         </div>
       </header>
 
-      <ActiveFilters filters={filters} onChange={onFiltersChange} />
+      <ActiveFilters filters={filters} onChange={onFiltersChange} members={members} />
 
       {columns.length === 0 ? (
-        <div className="px-4 py-6">
-          <ColumnRail
-            boardId={board.id}
-            canWrite={caller.can_manage_columns}
-            className="border-none p-0"
-          />
+        <div className="px-6 py-6">
+          <ColumnRail boardId={board.id} canWrite={caller.can_manage_columns} />
         </div>
       ) : (
-        <div
-          className="min-h-0 flex-1 overflow-x-auto overflow-y-hidden"
-          data-testid="board-scroll"
-        >
-          <div className="board-rail flex items-start gap-4 px-4 py-4">
+        <div className="overflow-x-auto" data-testid="board-scroll">
+          <div
+            className={cn(
+              // The rail is as tall as its tallest column: `items-start` keeps a
+              // short column hugging its content instead of stretching.
+              'board-rail flex items-start gap-4 px-6 py-4',
+              arrived && 'enter-stagger',
+            )}
+          >
             {columns.map((column) => (
               <ColumnSection
                 key={column.id}
@@ -549,25 +614,14 @@ function BoardFrame({
   );
 }
 
-function ColumnRail({
-  boardId,
-  canWrite,
-  className,
-}: {
-  boardId: string;
-  canWrite: boolean;
-  className?: string;
-}) {
+function ColumnRail({ boardId, canWrite }: { boardId: string; canWrite: boolean }) {
   return (
-    <div className={className}>
-      <div className="flex flex-col items-center gap-2 rounded-md border border-border px-6 py-10 text-center">
-        <h2 className="font-display text-h2">{t('board.empty.noColumns')}</h2>
-        <p className="max-w-72 text-body-sm text-ink-muted">
-          {canWrite ? t('board.empty.noColumnsBody') : t('board.empty.noColumnsBodyReader')}
-        </p>
-        {canWrite ? <AddColumn boardId={boardId} /> : null}
-      </div>
-    </div>
+    <EmptySlot
+      className="w-column"
+      title={t('board.empty.noColumns')}
+      body={canWrite ? t('board.empty.noColumnsBody') : t('board.empty.noColumnsBodyReader')}
+      action={canWrite ? <AddColumn boardId={boardId} className="w-full" /> : null}
+    />
   );
 }
 
@@ -668,19 +722,17 @@ function ColumnSection({
   return (
     <section
       ref={droppable.ref}
-      className="board-column flex w-column shrink-0 flex-col gap-2 rounded-md bg-column p-2"
+      className="board-column flex w-column shrink-0 flex-col gap-2 rounded-sm border border-border bg-column px-2 pb-2"
       data-testid={`column-${column.id}`}
       data-drop-active={active ? 'true' : undefined}
     >
-      <header className="flex items-center justify-between px-1 py-1">
-        <h2 className="truncate text-label uppercase tracking-caps text-ink-muted">
-          {column.name}
-        </h2>
-        <span className="font-mono text-mono-sm text-ink-subtle">{cards.length}</span>
+      <header className="flex min-h-10 items-center justify-between px-2">
+        <h2 className="line-clamp-2 text-label text-ink">{column.name}</h2>
+        <span className="font-mono text-mono-sm tabular-nums text-ink-subtle">{cards.length}</span>
       </header>
 
       {cards.length === 0 && hint === null ? (
-        <p className="px-1 pb-1 text-body-sm text-ink-subtle">
+        <p className="px-2 pb-2 text-body-sm text-ink-subtle">
           {filtering
             ? t('board.column.emptyFiltered')
             : caller.can_write
@@ -722,9 +774,9 @@ function ColumnSection({
         <button
           type="button"
           onClick={() => onAddCard(column.id)}
-          className="flex h-8 items-center gap-1.5 rounded-sm px-1 text-label text-ink-subtle transition-colors hover:text-ink"
+          className="flex h-8 w-full items-center gap-2 rounded-key px-2 text-label text-ink-subtle transition-colors duration-[var(--dur-fast)] hover:bg-surface-muted hover:text-ink"
         >
-          <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+          <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
           {t('board.card.add')}
         </button>
       ) : null}
@@ -732,7 +784,7 @@ function ColumnSection({
   );
 }
 
-function AddColumn({ boardId }: { boardId: string }) {
+function AddColumn({ boardId, className }: { boardId: string; className?: string }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -750,9 +802,12 @@ function AddColumn({ boardId }: { boardId: string }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-8 w-column shrink-0 items-center gap-1.5 rounded-sm border border-dashed border-border px-2 text-label text-ink-subtle transition-colors hover:border-border-strong hover:text-ink"
+        className={cn(
+          'flex h-10 w-column shrink-0 items-center gap-2 rounded-sm border border-dashed border-border-strong px-2 text-label text-ink-subtle transition-colors duration-[var(--dur-fast)] hover:border-ink-subtle hover:text-ink',
+          className,
+        )}
       >
-        <Plus size={14} strokeWidth={1.75} aria-hidden="true" />
+        <Plus size={14} strokeWidth={1.5} aria-hidden="true" />
         {t('board.column.add')}
       </button>
     );
@@ -760,7 +815,10 @@ function AddColumn({ boardId }: { boardId: string }) {
 
   return (
     <form
-      className="flex w-column shrink-0 flex-col gap-2 rounded-md bg-column p-2"
+      className={cn(
+        'flex w-column shrink-0 flex-col gap-2 rounded-sm border border-border bg-column p-2',
+        className,
+      )}
       onSubmit={(event) => {
         event.preventDefault();
         if (name.trim() !== '' && !create.isPending) create.mutate();
@@ -776,7 +834,7 @@ function AddColumn({ boardId }: { boardId: string }) {
           if (event.key === 'Escape') setOpen(false);
         }}
       />
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-2">
         <Button type="submit" size="sm" variant="primary" loading={create.isPending}>
           {t('common.action.create')}
         </Button>
@@ -830,7 +888,7 @@ function BoardName({ board, canRename }: { board: Board; canRename: boolean }) {
   };
 
   if (!canRename) {
-    return <h1 className="truncate font-display text-h1 text-ink">{board.name}</h1>;
+    return <h1 className="truncate font-display text-h2 text-ink">{board.name}</h1>;
   }
 
   if (editing) {
@@ -862,7 +920,7 @@ function BoardName({ board, canRename }: { board: Board; canRename: boolean }) {
             setEditing(false);
           }
         }}
-        className="w-full min-w-0 rounded-sm border border-control-border bg-surface-2 px-2 font-display text-h1 text-ink"
+        className="w-full min-w-0 rounded-sm border border-control-border bg-surface-2 px-2 font-display text-h2 text-ink"
       />
     );
   }
@@ -878,7 +936,7 @@ function BoardName({ board, canRename }: { board: Board; canRename: boolean }) {
         title={t('board.rename.label')}
         aria-description={t('board.rename.label')}
         data-testid="board-name"
-        className="block max-w-full truncate rounded-sm font-display text-h1 text-ink underline-offset-4 hover:underline hover:decoration-ink-subtle"
+        className="block max-w-full truncate rounded-sm font-display text-h2 text-ink underline-offset-4 hover:underline hover:decoration-ink-subtle"
       >
         {board.name}
       </button>
@@ -909,6 +967,7 @@ function BoardSettingsMenu({
   onOpenDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const { notify } = useToast();
   const { board, caller, members, pending_count } = boardState;
 
@@ -928,82 +987,98 @@ function BoardSettingsMenu({
   };
 
   return (
-    <DropdownMenu
-      label={t('board.settings.label')}
-      open={open}
-      onOpenChange={setOpen}
-      align="end"
-      trigger={(wiring) => (
-        <button
-          type="button"
-          {...wiring}
-          title={t('board.settings.label')}
-          data-testid="open-board-settings"
-          className="inline-flex h-7 items-center gap-1.5 rounded-full border border-border bg-surface-2 px-2 text-label text-ink transition-colors duration-[var(--dur-fast)] hover:bg-surface-muted"
-        >
-          <span className="relative inline-flex">
-            <Settings2 aria-hidden className="h-4 w-4" strokeWidth={1.75} />
-            {caller.can_moderate && pending_count > 0 ? (
-              <span
-                aria-hidden
-                data-testid="moderation-badge"
-                className="absolute -right-2 -top-2 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-full bg-danger px-0.5 font-mono text-mono-sm leading-none text-primary-foreground"
-              >
-                {pending_count}
-              </span>
-            ) : null}
-          </span>
-          <span className="hidden sm:inline">{t('board.settings.label')}</span>
-        </button>
-      )}
-    >
-      <DropdownItem
-        icon={<Copy aria-hidden className="h-4 w-4" strokeWidth={1.75} />}
-        onSelect={() => void copyLink()}
-        testId="copy-board-link"
+    <>
+      <DropdownMenu
+        label={t('board.settings.label')}
+        open={open}
+        onOpenChange={setOpen}
+        align="end"
+        trigger={(wiring) => (
+          <Button
+            {...wiring}
+            variant="secondary"
+            size="md"
+            title={t('board.settings.label')}
+            data-testid="open-board-settings"
+          >
+            <span className="relative inline-flex">
+              <Settings2 aria-hidden className="h-4 w-4" strokeWidth={1.5} />
+              {caller.can_moderate && pending_count > 0 ? (
+                <span
+                  aria-hidden
+                  data-testid="moderation-badge"
+                  className="absolute -right-2 -top-2 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-key bg-danger px-0.5 font-mono text-mono-sm leading-none text-primary-foreground"
+                >
+                  {pending_count}
+                </span>
+              ) : null}
+            </span>
+            <span className="hidden sm:inline">{t('board.settings.label')}</span>
+          </Button>
+        )}
       >
-        {t('board.settings.copyLink')}
-      </DropdownItem>
-      {caller.can_manage ? (
-        <DropdownItem onSelect={then(onOpenShare)} testId="open-share">
-          {t('board.share.open')}
-        </DropdownItem>
-      ) : null}
-      {caller.can_manage ? (
         <DropdownItem
-          trailing={members.length}
-          onSelect={then(onOpenMembers)}
-          testId="open-members"
+          icon={<Copy aria-hidden className="h-4 w-4" strokeWidth={1.5} />}
+          onSelect={() => void copyLink()}
+          testId="copy-board-link"
         >
-          {t('board.members.open')}
+          {t('board.settings.copyLink')}
         </DropdownItem>
-      ) : null}
-      <DropdownItem onSelect={then(onOpenActivity)} testId="open-activity">
-        {t('board.activity.title')}
-      </DropdownItem>
-      {caller.can_export ? (
-        <DropdownItem onSelect={then(onOpenData)} testId="open-board-data">
-          {t('board.data.open')}
-        </DropdownItem>
-      ) : null}
-      {caller.can_moderate ? (
-        <DropdownItem
-          trailing={pending_count > 0 ? pending_count : undefined}
-          onSelect={then(onOpenModeration)}
-          testId="open-moderation"
-        >
-          {t('board.settings.moderation')}
-        </DropdownItem>
-      ) : null}
-      {caller.can_close ? (
-        <>
-          <DropdownSeparator />
-          <DropdownItem tone="danger" onSelect={then(onOpenDelete)} testId="open-delete-board">
-            {t('board.delete.open')}
+        {caller.can_manage ? (
+          <DropdownItem
+            icon={<Tag aria-hidden className="h-4 w-4" strokeWidth={1.5} />}
+            onSelect={then(() => setTagsOpen(true))}
+            testId="open-tags"
+          >
+            {t('board.tags.title')}
           </DropdownItem>
-        </>
+        ) : null}
+        {caller.can_manage ? (
+          <DropdownItem onSelect={then(onOpenShare)} testId="open-share">
+            {t('board.share.open')}
+          </DropdownItem>
+        ) : null}
+        {caller.can_manage ? (
+          <DropdownItem
+            trailing={members.length}
+            onSelect={then(onOpenMembers)}
+            testId="open-members"
+          >
+            {t('board.members.open')}
+          </DropdownItem>
+        ) : null}
+        <DropdownItem onSelect={then(onOpenActivity)} testId="open-activity">
+          {t('board.activity.title')}
+        </DropdownItem>
+        {caller.can_export ? (
+          <DropdownItem onSelect={then(onOpenData)} testId="open-board-data">
+            {t('board.data.open')}
+          </DropdownItem>
+        ) : null}
+        {caller.can_moderate ? (
+          <DropdownItem
+            trailing={pending_count > 0 ? pending_count : undefined}
+            onSelect={then(onOpenModeration)}
+            testId="open-moderation"
+          >
+            {t('board.settings.moderation')}
+          </DropdownItem>
+        ) : null}
+        {caller.can_close ? (
+          <>
+            <DropdownSeparator />
+            <DropdownItem tone="danger" onSelect={then(onOpenDelete)} testId="open-delete-board">
+              {t('board.delete.open')}
+            </DropdownItem>
+          </>
+        ) : null}
+      </DropdownMenu>
+      {tagsOpen ? (
+        <Dialog open onClose={() => setTagsOpen(false)} title={t('board.tags.title')}>
+          <TagSettings boardId={board.id} />
+        </Dialog>
       ) : null}
-    </DropdownMenu>
+    </>
   );
 }
 

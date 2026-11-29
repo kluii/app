@@ -16,6 +16,7 @@
  */
 import { newId } from '../lib/ids.js';
 import { RANK_STEP } from '../lib/ranks.js';
+import { resolveTags } from '../cards/service.js';
 import { planTagColors, type ImportPlan } from './plan.js';
 import type { Tx } from '../lib/events.js';
 
@@ -94,14 +95,17 @@ export async function applyPlan(tx: Tx, boardId: string, plan: ImportPlan): Prom
     }
   }
 
-  // A v1 file carries board-level tag colours; write them first so a tag with
-  // no card-level colour still comes out tinted (D-21 precedence).
+  // A v1 file carries board-level tag colours; create those tags first so an
+  // imported tag without its own colour still comes out tinted (D-21).
   for (const [tag, color] of planTagColors(plan)) {
-    await tx.boardTagColor.upsert({
-      where: { board_id_tag: { board_id: boardId, tag } },
-      create: { id: newId('btc'), board_id: boardId, tag, color },
-      update: { color },
+    const existing = await tx.tag.findUnique({
+      where: { board_id_name: { board_id: boardId, name: tag } },
     });
+    if (existing) {
+      await tx.tag.update({ where: { id: existing.id }, data: { color } });
+    } else {
+      await tx.tag.create({ data: { id: newId('tag'), board_id: boardId, name: tag, color } });
+    }
   }
 
   const cardIdBySource = new Map<string, string>();
@@ -157,11 +161,9 @@ export async function applyPlan(tx: Tx, boardId: string, plan: ImportPlan): Prom
         ...(card.updated_at === null ? {} : { updated_at: card.updated_at }),
       },
     });
-    for (const tag of card.tags) {
-      await tx.cardTag.create({
-        data: { card_id: id, name: tag.name, color: tag.color },
-      });
-    }
+    // Tag names resolve against the board's tags: the file's colour is only
+    // honoured when the tag row is created, exactly like a card write.
+    if (card.tags.length > 0) await resolveTags(tx, boardId, id, card.tags);
     if (card.sourceId !== null) cardIdBySource.set(card.sourceId, id);
     cardIdByIndex.set(index, id);
     cardCount += 1;

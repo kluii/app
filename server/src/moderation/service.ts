@@ -12,7 +12,7 @@ import type { Db } from '../db.js';
 import type { Actor } from '../lib/authz.js';
 import { newId } from '../lib/ids.js';
 import { recordEvent, recordSystemEvent, type Tx } from '../lib/events.js';
-import { createTagRows, lockColumnForAppend, nextAppendPosition } from '../cards/service.js';
+import { resolveTags, lockColumnForAppend, nextAppendPosition } from '../cards/service.js';
 
 export type PendingRow = Prisma.PendingCardGetPayload<Record<string, never>>;
 
@@ -57,7 +57,7 @@ export async function approvePendingCard(
       },
     });
     const tags = (pending.tags ?? []) as { name: string; color?: string | null }[];
-    if (tags.length > 0) await createTagRows(tx, cardId, tags);
+    if (tags.length > 0) await resolveTags(tx, input.boardId, cardId, tags);
     await tx.pendingCard.delete({ where: { id: pending.id } });
     await recordEvent(tx, {
       boardId: input.boardId,

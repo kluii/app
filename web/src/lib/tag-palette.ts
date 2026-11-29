@@ -22,6 +22,15 @@ export const TAG_HUES = [
 
 export type TagHue = (typeof TAG_HUES)[number];
 
+/**
+ * The five presets the tag editor offers: sky, green, amber, pink, violet. The
+ * twelve hues stay — existing cards may carry any of them — and so do their
+ * `--tag-*` tokens.
+ */
+export const PRESETS = ['sky', 'green', 'amber', 'pink', 'violet'] as const;
+
+export type TagPreset = (typeof PRESETS)[number];
+
 function readToken(name: string): string | null {
   if (typeof document === 'undefined') return null;
   const value = getComputedStyle(document.documentElement).getPropertyValue(`--tag-${name}`).trim();
@@ -39,10 +48,53 @@ export function palette(): { hue: TagHue; color: string }[] {
   );
 }
 
+/** The five presets for the current theme, in the order they are shown. */
+export function presetPalette(): { hue: TagPreset; color: string }[] {
+  return PRESETS.map((hue) => ({ hue, color: hueColor(hue) })).filter(
+    (entry): entry is { hue: TagPreset; color: string } => entry.color !== '',
+  );
+}
+
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 
 export function isHex(value: string): boolean {
   return HEX.test(value);
+}
+
+/**
+ * The colour a new tag is born with.
+ *
+ * Random, but not blind: the presets already used on the board are counted, and
+ * the pick is uniform among the least-used ones, so five tags created in a row
+ * come out in five colours instead of colliding twice. It runs in the client
+ * because the palette *is* the document (`--tag-*` in tokens.css) and a hex list
+ * in TypeScript would be the second source of colour the system forbids.
+ *
+ * `pickNextColor` is the pure part, so the rule is testable without a stylesheet.
+ */
+export function pickNextColor(
+  existing: readonly (string | null)[],
+  palette: readonly string[],
+): string | null {
+  if (palette.length === 0) return null;
+  const counts = new Map(palette.map((color) => [color.toLowerCase(), 0]));
+  for (const color of existing) {
+    const key = color?.toLowerCase();
+    if (key !== undefined && counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  const lowest = Math.min(...counts.values());
+  const pool = [...counts.entries()]
+    .filter(([, count]) => count === lowest)
+    .map(([color]) => color);
+  return pool[Math.floor(Math.random() * pool.length)] ?? null;
+}
+
+/** `pickNextColor` with the theme's five presets and a board's existing tags. */
+export function nextTagColor(existing: readonly { color: string | null }[]): string | null {
+  return pickNextColor(
+    existing.map((tag) => tag.color),
+    presetPalette().map((preset) => preset.color),
+  );
 }
 
 /** Lowercase `[a-z0-9-]`, 1–24 characters, the rule the server enforces too. */
@@ -55,37 +107,4 @@ export function normalizeTag(value: string): string | null {
     .replace(/^-+|-+$/g, '')
     .slice(0, 24);
   return name === '' ? null : name;
-}
-
-/**
- * The five hues a new tag is born with. A new tag takes the one that the fewest
- * tags on the board already wear, so two tags rarely look alike by accident;
- * the other seven hues stay reachable from the picker's recolour view.
- */
-export const PRESET_HUES = ['sky', 'green', 'amber', 'violet', 'pink'] as const;
-
-/**
- * The preset least used among `used`, ties going to the earlier preset. A colour
- * outside the presets (a hex someone typed through the API) counts for nothing:
- * it does not make any preset look taken.
- */
-export function pickPresetColour(
-  used: readonly (string | null)[],
-  presets: readonly string[] = PRESET_HUES.map((hue) => hueColor(hue)).filter((c) => c !== ''),
-): string | null {
-  const counts = new Map(presets.map((color) => [color.toLowerCase(), 0]));
-  for (const color of used) {
-    const key = color?.toLowerCase();
-    if (key !== undefined && counts.has(key)) counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  let best: string | null = null;
-  let bestCount = Number.POSITIVE_INFINITY;
-  for (const color of presets) {
-    const count = counts.get(color.toLowerCase()) ?? 0;
-    if (count < bestCount) {
-      best = color;
-      bestCount = count;
-    }
-  }
-  return best;
 }

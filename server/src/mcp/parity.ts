@@ -60,6 +60,20 @@ export const PARITY: ParityRow[] = [
     app: 'Column menu → Delete',
   },
   {
+    tool: 'list_tags',
+    method: 'GET',
+    route: '/api/v1/boards/:id/tags',
+    app: 'Board settings → Tags',
+  },
+  {
+    tool: 'create_tag',
+    method: 'POST',
+    route: '/api/v1/boards/:id/tags',
+    app: 'Board settings → Tags',
+  },
+  { tool: 'update_tag', method: 'PATCH', route: '/api/v1/tags/:id', app: 'Board settings → Tags' },
+  { tool: 'delete_tag', method: 'DELETE', route: '/api/v1/tags/:id', app: 'Board settings → Tags' },
+  {
     tool: 'create_card',
     method: 'POST',
     route: '/api/v1/boards/:id/cards',
@@ -167,16 +181,6 @@ export const HUMAN_ONLY_ROUTES: { method: string; path: string; why: string }[] 
     why: 'The credential-less face of a board; a key never needs it.',
   },
   {
-    method: 'GET',
-    path: '/api/v1/boards/:id/tag-colors',
-    why: 'Tag colours ride on every card the tools return.',
-  },
-  {
-    method: 'PUT',
-    path: '/api/v1/boards/:id/tag-colors',
-    why: 'An agent must not silently repaint a board (docs/mcp.md §3).',
-  },
-  {
     method: 'POST',
     path: '/api/v1/boards/:id/close',
     why: 'Closing is irreversible and generates the summary a human signs off.',
@@ -266,6 +270,7 @@ export const PARITY_NAMESPACES = [
   '/api/v1/boards',
   '/api/v1/cards',
   '/api/v1/columns',
+  '/api/v1/tags',
   '/api/v1/comments',
   '/api/v1/users',
 ];

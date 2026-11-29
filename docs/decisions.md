@@ -49,6 +49,8 @@ Status legend: **locked** (decided, implement as written) · **open** (needs a h
 | D-25 | **`pending_cards` expire after 7 days** and are purged by the sweeper. | An unmoderated queue that grows forever is a leak, not a feature. | ADR-0003 |
 
 | D-53 | **No board expiry and no archive.** Boards are never auto-archived, auto-closed or auto-purged on a timer. A board ends when its owner closes it (irreversible, D-22) or deletes it. The lifecycle sweeper keeps only the pending-card, digest, retention and session jobs. | A scheduled death makes people avoid the product for the projects that matter, and it silently destroys work when nobody logs in. "Short project" is a way of working, not a timer. v1's `archive_after_days` / `archive_at` / `archived_at` are gone; the v1 importer ignores them and says so in the job result. | ADR-0012 |
+| D-60 | **A board's icon is a name from a closed set, not an upload.** `boards.icon` stores one of `BOARD_ICONS` (`server/src/contracts/boards.ts`: `briefcase, palette, rocket, book, code, folder, layers, camera, cart, heart`), validated by `z.enum` on every write; no colour, no image, no free-form string. | The app has no image pipeline for board data — no upload endpoint, no object storage, no moderation of arbitrary images. A name from a fixed set is checked at the contract, rendered by the client from its own icon set, and needs no audit; an upload would add the whole pipeline for ten marks. | — |
+| D-61 | **A tag belongs to the board, not to the card.** `tags(id, board_id, name, color)` is the vocabulary; cards reference it through `card_tags(card_id, tag_id, position)`. Renaming or recolouring a tag is one row and reaches every card; a card write may create a missing tag but never recolours an existing one. The per-card colour override and the `tag-colors` routes are gone. | A word with twelve colours and twelve spellings is not a vocabulary, and "use on every card" was a manual repair for a model that made drift inevitable. The board owns what the board's team reads. | ADR-0017 |
 
 ## API and realtime
 
@@ -66,7 +68,7 @@ Status legend: **locked** (decided, implement as written) · **open** (needs a h
 
 | ID | Decision | Why | ADR |
 |---|---|---|---|
-| D-32 | **21 MCP tools**, named and argument-named exactly as in `docs/mcp.md`. Renaming is a breaking change with a deprecation window. | Agent clients cache tool schemas; a renamed argument silently breaks every configured client. | ADR-0016 |
+| D-32 | **25 MCP tools**, named and argument-named exactly as in `docs/mcp.md`. Renaming is a breaking change with a deprecation window. | Agent clients cache tool schemas; a renamed argument silently breaks every configured client. | ADR-0016 |
 | D-33 | **Agent keys are `kb_` + 32 base62, stored `sha256`, shown once, scoped to one board or to the user's own boards, with an expiry (default 90 days).** | A key is a credential, not an identifier. | ADR-0016 |
 | D-34 | **A board-scoped key can never exceed its scope, even when its owner is an instance admin.** | Scope is a hard boundary; privilege must not leak through the owner. | ADR-0016 |
 | D-35 | **Every MCP tool has a REST equivalent and vice versa.** The parity table is a test. | Two surfaces that drift mean an agent can do something a human's UI cannot, or the reverse. | ADR-0016 |

@@ -42,15 +42,15 @@ JSON-RPC error codes are used for the protocol layer; application errors ride in
 
 Rules:
 
-- `-32600` invalid request · `-32601` unknown method/tool · `-32602` invalid params · `-32603` internal · `-32001` not found (also used for unreadable resources — MCP must not become an existence oracle) · `-32002` forbidden (readable board) · `-32003` conflict · `-32004` rate limited (with `retry_after_s` in `data`) · `-32005` board closed · `-32006` the result is too large to carry (an export over 256 KB names the REST route in `hint`).
+- `-32600` invalid request · `-32601` unknown method/tool · `-32602` invalid params · `-32603` internal · `-32001` not found (also used for unreadable resources — MCP must not become an existence oracle) · `-32002` forbidden (readable board) · `-32003` conflict (a stale `expected_updated_at`, or a tag rename onto a name the board already has) · `-32004` rate limited (with `retry_after_s` in `data`) · `-32005` board closed · `-32006` the result is too large to carry (an export over 256 KB names the REST route in `hint`).
 - A bad argument **always** names the parameter, its expected type, and one working example. `expected string, received undefined` alone is a puzzle, not an error message.
 - Unknown tool names list the closest three by edit distance in `data.hint`. Agents guess names; make the guess cost one round trip, not five.
 
 ---
 
-## 3. Tools (frozen)
+## 3. Tools (25, frozen)
 
-`board` accepts a board id (`brd_…`). `card`, `column` accept their ids. Display names are never accepted where an id is expected, except in `create_card.assignee` (see below).
+`board` accepts a board id (`brd_…`). `card`, `column`, `tag` accept their ids. Display names are never accepted where an id is expected, except in `create_card.assignee` (see below).
 
 | Tool | Arguments |
 |---|---|
@@ -62,6 +62,10 @@ Rules:
 | `create_column` | `({board, name, position?})` |
 | `update_column` | `({board, column, name?})` |
 | `delete_column` | `({board, column, move_cards_to?, delete_cards?})` |
+| `list_tags` | `({board})` |
+| `create_tag` | `({board, name, color?})` |
+| `update_tag` | `({tag, name?, color?})` |
+| `delete_tag` | `({tag})` |
 | `create_card` | `({board, column, title, description?, assignee?, due_at?, tags?})` |
 | `bulk_create_cards` | `({board, column, items:[{title, description?, assignee?, due_at?, tags?, done?}]})` |
 | `get_card` | `({board, card})` |
@@ -93,6 +97,19 @@ update_board     { "board": string,
 
 create_column    { "board": string, "name": {"type":"string","maxLength":64},
                    "position": { "before": string?, "after": string? }? }
+
+list_tags        { "board": string }            // items: {id, name, color, card_count}, by name
+
+create_tag       { "board": string,
+                   "name": {"type":"string","maxLength":24,"pattern":"^[a-z0-9-]+$",
+                            "description":"Lowercased; a board keeps one row per name"},
+                   "color": {"type":"string","pattern":"^#[0-9A-Fa-f]{6}$"}? }
+
+update_tag       { "tag": string,
+                   "name": {"type":"string","maxLength":24,"pattern":"^[a-z0-9-]+$"}?,
+                   "color": {"type":["string","null"]}? }   // null clears to the neutral chip
+
+delete_tag       { "tag": string }
 
 create_card      { "board": string, "column": string,
                    "title": {"type":"string","minLength":1,"maxLength":200},
@@ -131,7 +148,7 @@ export_board     { "board": string, "format": {"enum":["json","md"]} }
 Notes that matter in practice:
 
 - `assignee` in `create_card` / `update_card` is the **username string** (or a display name for a non-member), because an agent reading a board sees `"assignee":"Hermes"`. The server resolves it to a member id when one matches and stores `assignee_label` otherwise. No other field accepts a name.
-- `tags` accepts a bare string (`"api"`) or an object (`{"name":"api","color":"#8B5CF6"}`); a response always returns objects with the effective colour (card override, else board default, else `null`). A colour set through `create_card` / `update_card` applies to that card only; changing the board default is a REST call (`PUT /boards/:id/tag-colors`), deliberately not a tool, so an agent cannot silently repaint a board.
+- **Tags are board-owned.** A tag is one row per (board, name) with one colour, shared by every card that carries it: `list_tags` reads them with a card count, `create_tag` creates one, and `update_tag` renames or recolours it in one place — every card follows, because the cards only reference the row. On a card write, `tags` accepts a bare string (`"api"`) or an object (`{"name":"api","color":"#8B5CF6"}`), and a response always returns objects `{id, name, color}` carrying the tag's stored colour. **An existing tag's colour is never changed by a card write**: the `color` on an input is honoured only when that name creates the row, and recolouring is `update_tag` (`color: null` returns the chip to neutral). `create_tag` on a name the board already has answers the existing row with its colour untouched, and renaming onto a taken name is `-32003` with `data.code: "tag_exists"`.
 - `move_card` without `before`/`after` appends. Passing `index` or `position` is rejected with `-32602` naming the accepted shape.
 - `expected_updated_at` is optional everywhere, but an agent that omits it on `update_card` will silently overwrite a human's paragraph. The setup skill tells agents to read before writing.
 - `delete_board` requires `confirm: true`; without it the call is rejected, not implicitly confirmed.
@@ -178,6 +195,10 @@ Tool results are MCP `content` blocks. Klui returns one `text` block containing 
 | `create_column` | `POST /boards/:id/columns` | Board → Add column |
 | `update_column` | `PATCH /columns/:id` | Column menu → Rename |
 | `delete_column` | `DELETE /columns/:id` | Column menu → Delete |
+| `list_tags` | `GET /boards/:id/tags` | Board settings → Tags |
+| `create_tag` | `POST /boards/:id/tags` | Board settings → Tags |
+| `update_tag` | `PATCH /tags/:id` | Board settings → Tags |
+| `delete_tag` | `DELETE /tags/:id` | Board settings → Tags |
 | `create_card` | `POST /boards/:id/cards` | New card modal |
 | `bulk_create_cards` | `POST /boards/:id/cards/bulk` | Import / quick fill |
 | `get_card` | `GET /cards/:id` | Card read modal |

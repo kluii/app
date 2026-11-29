@@ -7,19 +7,19 @@
  * change: reading closes, creating creates.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { api } from '../../api/client';
 import type { BoardState, Card, Column, Member, Tag } from '../../api/types';
 import { t } from '../../i18n';
 import { errorMessage } from '../../lib/api-error';
-import { boardTags, toTagInput, type BoardTag } from '../../lib/board-tags';
+import type { BoardTag } from '../../lib/board-tags';
 import { formatDate } from '../../lib/format';
+import { nextTagColor } from '../../lib/tag-palette';
 import { queryKeys } from '../../lib/query-client';
 import { Button } from '../ui/button';
 import { Checkbox } from '../ui/checkbox';
 import { Dialog } from '../ui/dialog';
 import { AssigneeField, DescriptionField, DueField, TitleField } from './card-fields';
-import { CardThread } from './card-thread';
 import { TagPicker } from './tag-picker';
 import { useCardPatch, type SaveField } from './use-card-patch';
 import { useToggleDone } from './use-toggle-done';
@@ -53,80 +53,18 @@ export function cardFromState(state: BoardState | undefined, cardId: string): Ca
   return state?.cards.find((card) => card.id === cardId) ?? null;
 }
 
-/** The board's tags: the cards' own, plus any name the board has a default colour for. */
-function useVocabulary(boardId: string, cards: Card[]): BoardTag[] {
-  const defaults = useQuery({
-    queryKey: queryKeys.tagColors(boardId),
-    queryFn: () => api.tagColors(boardId),
-    staleTime: 60_000,
-    retry: false,
-  });
-  return useMemo(() => boardTags(cards, defaults.data), [cards, defaults.data]);
-}
-
 /**
- * A tag belongs to the board, so recolouring it recolours it on every card that
- * wears it. Tags are stored per card, which makes that one write per card; the
- * board default is written too when the actor may manage the board, so a tag
- * added later by an agent or the API starts in the same colour.
+ * The board's vocabulary, from `GET /boards/:id/tags`: one row per tag, colour
+ * included. The panel never derives it from the cards it can see — a tag that no
+ * card wears yet is still part of the board.
  */
-function useRecolour(boardId: string, boardState: BoardState) {
-  const queryClient = useQueryClient();
-  const key = queryKeys.board(boardId);
-
-  return async (name: string, color: string): Promise<void> => {
-    const differs = (tag: Tag): boolean =>
-      tag.name === name && tag.color?.toLowerCase() !== color.toLowerCase();
-    const targets = boardState.cards.filter((card) => card.tags.some(differs));
-
-    queryClient.setQueryData<BoardState>(key, (state) =>
-      state === undefined
-        ? state
-        : {
-            ...state,
-            cards: state.cards.map((card) =>
-              card.tags.some(differs)
-                ? {
-                    ...card,
-                    tags: card.tags.map((tag) => (tag.name === name ? { ...tag, color } : tag)),
-                  }
-                : card,
-            ),
-          },
-    );
-
-    await Promise.allSettled(
-      targets.map(async (card) => {
-        const saved = await api.updateCard(card.id, {
-          tags: toTagInput(card.tags.map((tag) => (tag.name === name ? { ...tag, color } : tag))),
-          expected_updated_at: card.updated_at,
-        });
-        queryClient.setQueryData<BoardState>(key, (state) =>
-          state === undefined
-            ? state
-            : {
-                ...state,
-                cards: state.cards.map((entry) =>
-                  entry.id === card.id ? { ...entry, updated_at: saved.updated_at } : entry,
-                ),
-              },
-        );
-      }),
-    );
-    if (boardState.caller.can_manage) {
-      try {
-        const current = await api.tagColors(boardId);
-        await api.putTagColors(boardId, { ...current, [name]: color });
-      } catch {
-        // A default the actor may not write is not an error: the cards carry the colour.
-      }
-    }
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: key }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.tagColors(boardId) }),
-      queryClient.invalidateQueries({ queryKey: ['activity', boardId] }),
-    ]);
-  };
+function useVocabulary(boardId: string): BoardTag[] {
+  const query = useQuery({
+    queryKey: queryKeys.tags(boardId),
+    queryFn: () => api.listTags(boardId),
+    staleTime: 30_000,
+  });
+  return query.data?.items ?? [];
 }
 
 type Values = {
@@ -142,7 +80,7 @@ type Changes = {
   onTags: (next: Tag[]) => void;
   onDue: (next: string | null) => void;
   onAssignee: (next: Member | null) => void;
-  onRecolour: (name: string, color: string) => void;
+  onCreateTag: (name: string) => Promise<Tag | null>;
 };
 
 /** Blocks 1 to 3, shared by every mode so they cannot drift apart. */
@@ -170,7 +108,7 @@ function PanelFields({
         vocabulary={vocabulary}
         editable={editable}
         onChange={changes.onTags}
-        onRecolour={changes.onRecolour}
+        onCreate={changes.onCreateTag}
       />
       <DescriptionField
         value={values.description}
@@ -223,8 +161,14 @@ function ReadPanel({
   const editable = caller.can_write;
   const patch = useCardPatch(boardId, card.id);
   const done = useToggleDone(boardId);
-  const recolour = useRecolour(boardId, boardState);
-  const vocabulary = useVocabulary(boardId, boardState.cards);
+  const queryClient = useQueryClient();
+  const vocabulary = useVocabulary(boardId);
+  const createTag = async (name: string): Promise<Tag | null> => {
+    const color = nextTagColor(vocabulary);
+    const tag = await api.createTag(boardId, color === null ? { name } : { name, color });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.tags(boardId) });
+    return tag;
+  };
   const closeRef = useRef<HTMLButtonElement>(null);
   const doneId = useId();
   const canToggleDone = caller.can_write && (caller.actor_kind !== 'anon' || card.mine);
@@ -243,7 +187,11 @@ function ReadPanel({
         optimistic: { description: next },
       }),
     onTags: (next) =>
-      patch.save({ field: 'tags', patch: { tags: toTagInput(next) }, optimistic: { tags: next } }),
+      patch.save({
+        field: 'tags',
+        patch: { tags: next.map((tag) => tag.name) },
+        optimistic: { tags: next },
+      }),
     onDue: (next) =>
       patch.save({ field: 'due', patch: { due_at: next }, optimistic: { due_at: next } }),
     onAssignee: (member) =>
@@ -258,7 +206,7 @@ function ReadPanel({
           assignee_label: null,
         },
       }),
-    onRecolour: (name, color) => void recolour(name, color),
+    onCreateTag: createTag,
   };
 
   return (
@@ -267,7 +215,7 @@ function ReadPanel({
       onClose={requestClose}
       initialFocus={closeRef}
       title={card.title}
-      className="dialog-panel--wide"
+      wide
       onKeyDown={(event) => {
         if (!isChord(event)) return;
         event.preventDefault();
@@ -341,8 +289,6 @@ function ReadPanel({
             ? t('board.card.metaBy', { date: formatDate(card.created_at), label: card.actor_label })
             : t('board.card.meta', { date: formatDate(card.created_at) })}
         </p>
-
-        <CardThread cardId={card.id} caller={caller} />
       </div>
     </Dialog>
   );
@@ -362,8 +308,13 @@ function CreatePanel({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
-  const recolour = useRecolour(boardId, boardState);
-  const vocabulary = useVocabulary(boardId, boardState.cards);
+  const vocabulary = useVocabulary(boardId);
+  const createTag = async (name: string): Promise<Tag | null> => {
+    const color = nextTagColor(vocabulary);
+    const tag = await api.createTag(boardId, color === null ? { name } : { name, color });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.tags(boardId) });
+    return tag;
+  };
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const [draft, setDraft] = useState<Draft>({
     title: '',
@@ -385,14 +336,14 @@ function CreatePanel({
         ...(draft.description === null || draft.description.trim() === ''
           ? {}
           : { description: draft.description }),
-        ...(draft.tags.length === 0 ? {} : { tags: toTagInput(draft.tags) }),
+        ...(draft.tags.length === 0 ? {} : { tags: draft.tags.map((tag) => tag.name) }),
         ...(draft.due_at === null ? {} : { due_at: draft.due_at }),
         ...(draft.member === null ? {} : { assignee: draft.member.user_id }),
       }),
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: queryKeys.board(boardId) }),
-        queryClient.invalidateQueries({ queryKey: queryKeys.tagColors(boardId) }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.tags(boardId) }),
         queryClient.invalidateQueries({ queryKey: ['activity', boardId] }),
       ]);
       onClose();
@@ -413,10 +364,7 @@ function CreatePanel({
         member,
         assignee: member === null ? null : { id: member.user_id, username: member.username },
       }),
-    onRecolour: (name, color) => {
-      set({ tags: draft.tags.map((tag) => (tag.name === name ? { ...tag, color } : tag)) });
-      void recolour(name, color);
-    },
+    onCreateTag: createTag,
   };
 
   return (
@@ -425,7 +373,7 @@ function CreatePanel({
       onClose={onClose}
       initialFocus={titleRef}
       title={t('board.card.new')}
-      className="dialog-panel--wide"
+      wide
       onKeyDown={(event) => {
         if (!isChord(event)) return;
         event.preventDefault();

@@ -25,6 +25,7 @@ export function Dialog({
   className,
   footer,
   initialFocus,
+  wide,
 }: {
   open: boolean;
   onClose: () => void;
@@ -45,6 +46,9 @@ export function Dialog({
    * text box (K2-15): the caller names the element instead.
    */
   initialFocus?: RefObject<HTMLElement | null>;
+  /** 640 px wide (`--size-dialog-wide`) instead of 560: the card detail. The
+      class goes on the `<dialog>` frame, not on the body. */
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -78,18 +82,26 @@ export function Dialog({
       onClick={(event) => {
         if (event.target === ref.current) onClose();
       }}
-      className={cn(
-        'dialog-panel m-auto rounded-md border border-border bg-surface p-5 text-ink',
-        className,
-      )}
+      className={cn('dialog-panel', wide && 'dialog-wide')}
       aria-labelledby={titleId}
     >
-      <h2 id={titleId} className="font-display text-h2">
-        {titleContent ?? title}
-      </h2>
-      {description ? <p className="mt-1 text-body-sm text-ink-muted">{description}</p> : null}
-      <div className="mt-4">{children}</div>
-      {footer ? <div className="mt-5 flex justify-end gap-2">{footer}</div> : null}
+      {/* The frame above is top-layer plumbing: placed by the platform, painted
+          by nothing. The surface, and the 180 ms fade with its 8 px rise, sit
+          inside — a top-layer element cannot be transitioned reliably, and an
+          animation on this body restarts each time the dialog is displayed. */}
+      <div
+        className={cn(
+          'dialog-body reveal-panel rounded-sm border border-border-strong bg-surface-raised p-6 text-ink',
+          className,
+        )}
+      >
+        <h2 id={titleId} className="font-display text-h2">
+          {titleContent ?? title}
+        </h2>
+        {description ? <p className="mt-1 text-body-sm text-ink-muted">{description}</p> : null}
+        <div className="mt-4">{children}</div>
+        {footer ? <div className="mt-5 flex justify-end gap-2">{footer}</div> : null}
+      </div>
     </dialog>
   );
 }

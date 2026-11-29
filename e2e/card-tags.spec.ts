@@ -131,7 +131,7 @@ test('at eight tags the chip is disabled and says why', async ({ page, request }
   const chip = page.getByRole('dialog').getByTestId('tag-picker-open');
   await expect(chip).toHaveAttribute('aria-disabled', 'true');
   await chip.hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Eight tags at most per card');
+  await expect(page.getByRole('tooltip')).toHaveText('A card carries at most eight tags.');
   await chip.click({ force: true });
   await expect(page.getByRole('combobox', { name: 'Search tags' })).toBeHidden();
 });

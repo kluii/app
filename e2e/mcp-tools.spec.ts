@@ -65,12 +65,12 @@ function structured<T>(result: unknown): T {
 }
 
 test.describe('the MCP surface through a real client', () => {
-  test('initialises, lists 21 tools and walks a card through its life', async ({ request }) => {
+  test('initialises, lists 25 tools and walks a card through its life', async ({ request }) => {
     const { key, boardId, username } = await seed(request);
     const client = await connect(key);
     try {
       const { tools } = await client.listTools();
-      expect(tools).toHaveLength(21);
+      expect(tools).toHaveLength(25);
       expect(tools.map((tool) => tool.name)).toContain('export_board');
       const move = tools.find((tool) => tool.name === 'move_card');
       expect(JSON.stringify(move?.inputSchema)).toContain('before');

@@ -58,7 +58,7 @@ Engine: `@atlaskit/pragmatic-drag-and-drop`. No other drag library in the tree.
 - Block order is identical across reading, editing and creating: title (`h2`), tags, description, due date and assignee, then one-line metadata (`Created …`).
 - Reading and in-place editing: opening a card lands on `Close` with no active text input. Clicking the title, description, tags, due date or assignee edits that field in place; `Enter` (title) or blur commits a partial `PATCH /api/v1/cards/:id` with `expected_updated_at`. `Esc` reverts the active field without closing the panel; a second `Esc` closes the panel. `Cmd/Ctrl+Enter` closes from reading or submits when creating.
 - Conflicts (`409`): the field reverts to the server value and an inline `--danger` alert inside the panel offers `Reload` and `Overwrite` (explicit, logged).
-- Tags: chips at the top with a hover/focus remove cross; `+ Tag` opens a searchable popover (`tag-picker.tsx`) to toggle board tags, create a new tag (receiving the least-used of five preset hues), or open the quiet per-tag colour swatch view. Max 8 tags per card.
+- Tags are board entities, not per-card rows: one name has one colour on the whole board. The panel's row shows the card's chips with a hover/focus remove cross, and `+ Tag` opens a searchable popover (`tag-picker.tsx`) listing `GET /api/v1/boards/:id/tags` with card counts; toggling attaches or detaches, and naming a tag the board does not have creates it (`POST /api/v1/boards/:id/tags`, colour assigned client-side from the five presets, least used first). Renaming or recolouring is a board action (`PATCH /api/v1/tags/:id`, `DELETE /api/v1/tags/:id`) done in the board's Tags panel, never inside the card. Max 8 tags per card.
 - Due date and assignee: house popovers anchored to their buttons (`Calendar` month grid and searchable member `Listbox` with `Nobody` first), no native `<input type="date">` or `<select>`.
 - Done: a checkbox in the card panel footer (`Mark as done` / `Reopen`) and a tick on the card row that renders **only when done** (no empty checkbox on every card). Toggling is optimistic, one request, no reload. On a read-only board it is a static mark.
 - Move: drag, or the card menu ("Move to…") for keyboard and touch users.
@@ -91,9 +91,9 @@ Engine: `@atlaskit/pragmatic-drag-and-drop`. No other drag library in the tree.
 
 ## 6. Responsive
 
-- ≥ 1024: board fills the viewport, columns in a row, horizontal scroll when they overflow.
+- ≥ 1024: the board page scrolls vertically as one document — the board grows to its tallest column and scrolling moves the columns together, page header and board bar included. Columns sit in a row and the rail scrolls horizontally when they overflow. A column does not scroll itself and its header is not pinned: a card list is never its own scrollport.
 - 768–1023: same, narrower gutters, header actions collapse into an overflow menu.
-- < 768: horizontal snap rail, sticky column headers, modal becomes a bottom sheet, 40 px targets.
+- < 768: horizontal snap rail, modal becomes a bottom sheet, 40 px targets; the page still scrolls vertically as one and a column header stays a normal header.
 - 390 px is the reference phone: the drag journey must pass there, and no page scrolls horizontally outside the board rail.
 
 ## 7. Empty, loading, error

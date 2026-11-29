@@ -29,6 +29,8 @@
   "error.rate_limited": "Trop de requêtes.",
   "error.registration_closed": "Cette instance n'accepte pas de nouveaux comptes.",
   "error.service_unavailable": "Un service dont cette instance dépend n'a pas répondu.",
+  "error.tag_exists": "Une étiquette porte déjà ce nom sur ce tableau.",
+  "error.tag_not_found": "Cette étiquette n'existe pas.",
   "error.too_many_attempts": "Trop de tentatives.",
   "error.totp_required": "Ce compte a besoin d'un code de son application d'authentification.",
   "error.unauthenticated": "Connectez-vous pour continuer.",

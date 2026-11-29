@@ -5,6 +5,29 @@ HTTP or MCP surface. The format follows Keep a Changelog; the versions are the
 `package.json` version, which is also what `/healthz` reports and what the image
 is tagged with (D-42).
 
+## Unreleased — tags belong to the board
+
+No new environment variable. One schema migration
+(`20261129090000_board_tags`), data-preserving.
+
+### Changed
+
+- **A tag is a board entity.** `tags(board_id, name, color)` holds the
+  vocabulary; cards reference it through `card_tags(card_id, tag_id, position)`.
+  Renaming or recolouring a tag reaches every card in the same response, and a
+  card write may create a missing tag but never recolours an existing one. The
+  per-card colour override and the `tag-colors` routes are gone (D-61).
+- `GET/POST /api/v1/boards/:id/tags` and `PATCH/DELETE /api/v1/tags/:id` are new;
+  cards serialise `tags: [{id, name, color}]`.
+- The MCP surface grows to 25 tools: `list_tags`, `create_tag`, `update_tag`,
+  `delete_tag`.
+- The migration folds `card_tags.color` and `board_tag_colors` into `tags.color`
+  (most frequent card colour, else the board default, else none) and rebuilds
+  `card_tags` without losing a row.
+- The board's settings menu carries a Tags panel: one row per tag, rename,
+  colour, delete with the card count, and creation; the card editor picks from
+  that vocabulary instead of typing a word that may already exist.
+
 ## Unreleased — app shell, board chrome and the members-write rule
 
 No schema migration; no new environment variable. One behaviour change on the

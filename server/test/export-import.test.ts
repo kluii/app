@@ -461,17 +461,21 @@ describe('klui.export/v1', () => {
           title: string;
           assignee_label: string | null;
           done: boolean;
-          tags: { name: string; color: string | null }[];
+          tags: { id: string; name: string; color: string | null }[];
         }[];
       }
     ).cards;
     expect(cards.map((card) => card.title).sort()).toEqual(['Old work', 'Port the importer']);
     const ported = cards.find((card) => card.title === 'Port the importer');
     expect(ported?.assignee_label).toBe('Hermes');
-    expect(ported?.tags).toEqual([
+    expect(ported?.tags.map((tag) => ({ name: tag.name, color: tag.color }))).toEqual([
       { name: 'api', color: '#8B5CF6' },
       { name: 'web-ui', color: null },
     ]);
+    // Tags are board entities: the id is the board tag's, and it is shared by
+    // every card that carries the name.
+    expect(new Set(ported?.tags.map((tag) => tag.id)).size).toBe(2);
+    for (const tag of ported?.tags ?? []) expect(tag.id).toMatch(/^tag_[0-9A-Za-z]{22}$/);
 
     const comment = await harness.db.comment.findFirst({
       where: { board_id: first.board.id },
@@ -555,14 +559,14 @@ describe('Trello JSON', () => {
         title: string;
         done: boolean;
         assignee_label: string | null;
-        tags: { name: string; color: string | null }[];
+        tags: { id: string; name: string; color: string | null }[];
       }[];
     };
     expect(body.columns.map((column) => column.name)).toEqual(['Todo', 'Done']);
     expect(body.cards).toHaveLength(1);
     expect(body.cards[0]?.done).toBe(false);
     expect(body.cards[0]?.assignee_label).toBe('Hermes');
-    expect(body.cards[0]?.tags).toEqual([
+    expect(body.cards[0]?.tags.map((tag) => ({ name: tag.name, color: tag.color }))).toEqual([
       { name: 'api', color: null },
       { name: 'label-green', color: null },
     ]);
@@ -616,6 +620,42 @@ describe('import access', () => {
     expect(response.statusCode, response.body).toBe(202);
     const card = await harness.db.card.findFirst({ where: { board_id: board.id } });
     expect(card?.title).toBe('From a file');
+  });
+
+  it('honours the format the upload names, instead of guessing from the file', async () => {
+    // The dialog sends `?format=trello` when the reader picks Trello. Naming the
+    // parser must change the outcome: the same Klui payload read as a Trello
+    // export has no lists, so it is refused rather than silently inferred.
+    const c = harness.client();
+    await owner(c);
+    const { board } = await newBoard(c, 'Wrong parser');
+    const boundary = 'klui-test-boundary';
+    const payload = JSON.stringify({
+      schema: 'klui.export/v2',
+      columns: [{ id: 'col_a', name: 'Only', position: 1024 }],
+      cards: [{ id: 'crd_a', column_id: 'col_a', title: 'From a file' }],
+    });
+    const body = [
+      `--${boundary}`,
+      'Content-Disposition: form-data; name="file"; filename="board.json"',
+      'Content-Type: application/json',
+      '',
+      payload,
+      `--${boundary}--`,
+      '',
+    ].join('\r\n');
+    const response = await harness.app.inject({
+      method: 'POST',
+      url: `/api/v1/boards/${board.id}/import?format=trello`,
+      headers: {
+        ...c.headers({ 'content-type': `multipart/form-data; boundary=${boundary}` }),
+        'content-length': String(Buffer.byteLength(body)),
+      },
+      payload: body,
+    });
+    expect(response.statusCode).toBe(400);
+    expect((response.json() as { error: { code: string } }).error.code).toBe('unsupported_schema');
+    expect(await harness.db.card.count({ where: { board_id: board.id } })).toBe(0);
   });
 });
 

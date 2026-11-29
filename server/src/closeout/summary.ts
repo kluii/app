@@ -60,7 +60,7 @@ export type SummaryInput = {
   closedAt: Date;
   note: string | null;
   columns: Column[];
-  cards: (Card & { tags: { name: string }[] })[];
+  cards: (Card & { tags: { tag: { name: string } }[] })[];
   events: Event[];
   users: Pick<User, 'id' | 'username'>[];
 };

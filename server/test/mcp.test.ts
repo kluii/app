@@ -2,7 +2,7 @@
 /**
  * K4-02 — the MCP transport.
  *
- * The exits: a raw initialize + tools/list returns all 21 frozen tools, an
+ * The exits: a raw initialize + tools/list returns all 25 frozen tools, an
  * unknown tool answers -32601 with the closest names, and a bad argument
  * answers -32602 naming the parameter, the type it wanted and an example that
  * would work.
@@ -105,12 +105,12 @@ describe('the MCP transport', () => {
     expect([...listed].sort()).toEqual([...served].sort());
 
     // The frozen surface the parity test asserts does not shrink with the wire.
-    expect(TOOL_NAMES).toHaveLength(21);
+    expect(TOOL_NAMES).toHaveLength(25);
   });
 
   it('answers a frozen tool that has no handler with -32601, never -32603', async () => {
     const unbuilt = TOOL_NAMES.find((name) => TOOL_HANDLERS[name] === undefined);
-    // Once all 21 land the filter is a no-op and there is nothing to ask for.
+    // Once all 25 land the filter is a no-op and there is nothing to ask for.
     if (unbuilt === undefined) return;
     const response = await rpc({
       jsonrpc: '2.0',

@@ -23,6 +23,7 @@ import { newId } from '../lib/ids.js';
 import { recordEvent } from '../lib/events.js';
 import { commitEvent } from '../realtime/events.js';
 import { notify } from '../notifications/service.js';
+import { cardTagsInclude } from '../cards/service.js';
 import { buildSummary, summaryToMarkdown, type CloseSummary } from './summary.js';
 
 const closeSchema = z
@@ -84,7 +85,7 @@ export function registerCloseoutRoutes(app: FastifyInstance, context: AppContext
     const summary = await db.$transaction(async (tx) => {
       const [columns, cards, events, members] = await Promise.all([
         tx.column.findMany({ where: { board_id: id }, orderBy: { position: 'asc' } }),
-        tx.card.findMany({ where: { board_id: id }, include: { tags: true } }),
+        tx.card.findMany({ where: { board_id: id }, include: cardTagsInclude }),
         tx.event.findMany({
           where: { board_id: id },
           orderBy: [{ created_at: 'asc' }, { id: 'asc' }],

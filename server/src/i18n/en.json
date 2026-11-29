@@ -29,6 +29,8 @@
   "error.rate_limited": "Too many requests.",
   "error.registration_closed": "This instance is not accepting new accounts.",
   "error.service_unavailable": "A service this instance depends on did not answer.",
+  "error.tag_exists": "A tag with this name already exists on this board.",
+  "error.tag_not_found": "That tag does not exist.",
   "error.too_many_attempts": "Too many attempts.",
   "error.totp_required": "This account needs a code from its authenticator app.",
   "error.unauthenticated": "Sign in to continue.",

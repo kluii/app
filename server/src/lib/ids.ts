@@ -17,6 +17,7 @@ export const ID_PREFIXES = [
   'col',
   'crd',
   'cmt',
+  'tag',
   'evt',
   'lnk',
   'key',

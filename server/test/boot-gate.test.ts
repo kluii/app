@@ -32,9 +32,9 @@ const TABLES = [
   'board_slug_reservations',
   'board_members',
   'board_links',
-  'board_tag_colors',
   'columns',
   'cards',
+  'tags',
   'card_tags',
   'comments',
   'events',
@@ -121,8 +121,8 @@ async function seed(): Promise<void> {
     VALUES ('lnk_bootgate000000000001', 'brd_bootgate000000000001', 'link-hash', 'edit', 'friday');
   `);
   await q(`
-    INSERT INTO "${SCHEMA}".board_tag_colors (id, board_id, tag, color)
-    VALUES ('btc_bootgate000000000001', 'brd_bootgate000000000001', 'api', '#8B5CF6');
+    INSERT INTO "${SCHEMA}".tags (id, board_id, name, color)
+    VALUES ('tag_bootgate00000000001', 'brd_bootgate000000000001', 'api', '#8B5CF6');
   `);
   await q(`
     INSERT INTO "${SCHEMA}".columns (id, board_id, name, position)
@@ -135,8 +135,8 @@ async function seed(): Promise<void> {
            ('crd_bootgate000000000002', 'brd_bootgate000000000001', 'col_bootgate000000000001', 'Ship export', 2048, true);
   `);
   await q(`
-    INSERT INTO "${SCHEMA}".card_tags (card_id, name, color)
-    VALUES ('crd_bootgate000000000001', 'api', '#8B5CF6');
+    INSERT INTO "${SCHEMA}".card_tags (card_id, tag_id, position)
+    VALUES ('crd_bootgate000000000001', 'tag_bootgate00000000001', 0);
   `);
   await q(`
     INSERT INTO "${SCHEMA}".comments (id, board_id, card_id, author_id, body)

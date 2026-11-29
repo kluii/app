@@ -371,7 +371,7 @@ function PopoverField({
           restoreFocus(trigger.current);
         }}
         anchor={trigger}
-        className="popover-rise w-70 border-border-strong bg-surface p-1"
+        className="w-70 border-border-strong bg-surface p-1"
       >
         {open
           ? children(() => {

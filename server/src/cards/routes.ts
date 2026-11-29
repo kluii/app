@@ -15,7 +15,7 @@ import { AppError, fromZod } from '../lib/errors.js';
 import { assertAllowed, loadBoardFor } from '../boards/service.js';
 import { guardAnonWrite } from '../anon/limits.js';
 import { notify } from '../notifications/service.js';
-import { createPendingCard, createPendingCards } from './service.js';
+import { createPendingCard, createPendingCards, cardTagsInclude } from './service.js';
 import {
   bulkCreateCards,
   createCard,
@@ -143,7 +143,7 @@ export function registerCardRoutes(app: FastifyInstance, context: AppContext): v
     // assignment, a due date or a tag (docs/permissions.md §4.3). A field sent
     // back unchanged is not a change: the editor posts the whole form.
     if (actor.kind === 'anon') {
-      const card = await db.card.findUnique({ where: { id }, include: { tags: true } });
+      const card = await db.card.findUnique({ where: { id }, include: cardTagsInclude });
       if (!card) throw new AppError('card_not_found');
       const loaded = await loadBoardFor(
         db,
@@ -157,7 +157,7 @@ export function registerCardRoutes(app: FastifyInstance, context: AppContext): v
       const tagsChanged =
         input.tags !== undefined &&
         JSON.stringify(input.tags.map((tag) => tag.name).sort()) !==
-          JSON.stringify(card.tags.map((tag) => tag.name).sort());
+          JSON.stringify(card.tags.map((row) => row.tag.name).sort());
       const dueChanged =
         input.due_at !== undefined &&
         (input.due_at === null ? null : new Date(input.due_at).getTime()) !==

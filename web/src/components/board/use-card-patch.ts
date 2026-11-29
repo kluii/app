@@ -118,7 +118,7 @@ export function useCardPatch(boardId: string, cardId: string) {
         if (pending.current === 0) {
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: key }),
-            queryClient.invalidateQueries({ queryKey: queryKeys.tagColors(boardId) }),
+            queryClient.invalidateQueries({ queryKey: queryKeys.tags(boardId) }),
             queryClient.invalidateQueries({ queryKey: ['activity', boardId] }),
           ]);
         }

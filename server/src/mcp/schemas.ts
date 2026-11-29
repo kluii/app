@@ -5,23 +5,33 @@
  * them, and an error names the parameter it refused.
  */
 import { z } from 'zod';
+import { tagNameSchema } from '../contracts/cards.js';
 
 const boardId = z.string().regex(/^brd_[0-9A-Za-z]{22}$/u, 'a board id (brd_…)');
 const cardId = z.string().regex(/^crd_[0-9A-Za-z]{22}$/u, 'a card id (crd_…)');
 const columnId = z.string().regex(/^col_[0-9A-Za-z]{22}$/u, 'a column id (col_…)');
+const tagId = z.string().regex(/^tag_[0-9A-Za-z]{22}$/u, 'a tag id (tag_…)');
+
+const tagColor = z.string().regex(/^#[0-9A-Fa-f]{6}$/u, 'a colour is #RRGGBB');
 
 const tagInput = z.union([
   z.string().min(1).max(24),
-  z
-    .object({
-      name: z.string().min(1).max(24),
-      color: z
-        .string()
-        .regex(/^#[0-9A-Fa-f]{6}$/u)
-        .optional(),
-    })
-    .strict(),
+  z.object({ name: z.string().min(1).max(24), color: tagColor.optional() }).strict(),
 ]);
+
+/**
+ * The `tags` field of every tool that takes one, described once.
+ *
+ * The sentence about colour is the whole point of a tag being a board row: a
+ * card write attaches a name to a card, and renaming or recolouring the tag
+ * itself is `update_tag`, the one place the change reaches every card.
+ */
+const tagsField = z
+  .array(tagInput)
+  .max(8)
+  .describe(
+    "Names of the tags on this card, up to 8. A bare string means {name}. A name the board already has attaches that tag; a new name creates the board's tag with the colour given here. An existing tag's colour is never changed by a card write — recolour it with update_tag.",
+  );
 
 const cardItem = z
   .object({
@@ -29,7 +39,7 @@ const cardItem = z
     description: z.string().max(10_000).optional(),
     assignee: z.string().min(1).max(64).optional(),
     due_at: z.string().datetime({ offset: true }).optional(),
-    tags: z.array(tagInput).max(8).optional(),
+    tags: tagsField.optional(),
     done: z.boolean().optional(),
   })
   .strict();
@@ -87,7 +97,7 @@ export const TOOL_SCHEMAS = {
       description: z.string().max(10_000).optional(),
       assignee: z.string().min(1).max(64).optional(),
       due_at: z.string().datetime({ offset: true }).optional(),
-      tags: z.array(tagInput).max(8).optional(),
+      tags: tagsField.optional(),
     })
     .strict(),
   bulk_create_cards: z
@@ -106,7 +116,7 @@ export const TOOL_SCHEMAS = {
       description: z.string().max(10_000).nullable().optional(),
       assignee: z.string().min(1).max(64).nullable().optional(),
       due_at: z.string().datetime({ offset: true }).nullable().optional(),
-      tags: z.array(tagInput).max(8).optional(),
+      tags: tagsField.optional(),
       done: z.boolean().optional(),
       expected_updated_at: z.string().datetime({ offset: true }).optional(),
     })
@@ -131,7 +141,7 @@ export const TOOL_SCHEMAS = {
       board: boardId,
       query: z.string().max(200).optional(),
       assignee: z.string().max(64).optional(),
-      tags: z.array(tagInput).max(8).optional(),
+      tags: tagsField.optional(),
       done: z.boolean().optional(),
       column: columnId.optional(),
     })
@@ -144,6 +154,14 @@ export const TOOL_SCHEMAS = {
     })
     .strict(),
   export_board: z.object({ board: boardId, format: z.enum(['json', 'md']) }).strict(),
+  list_tags: z.object({ board: boardId }).strict(),
+  create_tag: z
+    .object({ board: boardId, name: tagNameSchema, color: tagColor.optional() })
+    .strict(),
+  update_tag: z
+    .object({ tag: tagId, name: tagNameSchema.optional(), color: tagColor.nullable().optional() })
+    .strict(),
+  delete_tag: z.object({ tag: tagId }).strict(),
   whoami: z.object({}).strict(),
 } as const;
 
@@ -215,5 +233,11 @@ export const TOOL_EXAMPLES: Record<ToolName, Record<string, unknown>> = {
   search_cards: { board: 'brd_01JABCDEFGHJKLMNPQRSTU', query: 'digest' },
   get_activity: { board: 'brd_01JABCDEFGHJKLMNPQRSTU', limit: 50 },
   export_board: { board: 'brd_01JABCDEFGHJKLMNPQRSTU', format: 'json' },
+  list_tags: { board: 'brd_01JABCDEFGHJKLMNPQRSTU' },
+  // No colour in this example: a hex literal outside tokens.css fails the lint
+  // gate (DESIGN.md §15), and the pattern is documented in docs/mcp.md §3.1.
+  create_tag: { board: 'brd_01JABCDEFGHJKLMNPQRSTU', name: 'api' },
+  update_tag: { tag: 'tag_01JABCDEFGHJKLMNPQRSTU', name: 'platform', color: null },
+  delete_tag: { tag: 'tag_01JABCDEFGHJKLMNPQRSTU' },
   whoami: {},
 };
