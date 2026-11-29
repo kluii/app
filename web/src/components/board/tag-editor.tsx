@@ -119,7 +119,7 @@ export function TagEditor({
                   {on ? (
                     <TagChip tag={tag} />
                   ) : (
-                    <span className="inline-flex h-5 items-center rounded-key border border-border bg-transparent px-2 font-mono text-mono-sm text-ink-muted">
+                    <span className="inline-flex h-5 items-center rounded-key border border-dashed border-border px-2 font-mono text-mono-sm text-ink-subtle transition-colors duration-[var(--dur-fast)] hover:border-border-strong hover:text-ink">
                       {tag.name}
                     </span>
                   )}
