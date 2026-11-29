@@ -27,6 +27,9 @@ No new environment variable. One schema migration
 - The board's settings menu carries a Tags panel: one row per tag, rename,
   colour, delete with the card count, and creation; the card editor picks from
   that vocabulary instead of typing a word that may already exist.
+- A filter reports itself as a count inside the Filter button. The removable
+  chip strip that sat between the header and the columns is gone, and a filter
+  is switched off in the panel that set it.
 
 ## Unreleased — app shell, board chrome and the members-write rule
 
