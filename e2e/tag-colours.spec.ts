@@ -148,3 +148,19 @@ test('a tag created in the board panel is offered in the card editor, with its c
   await expect(chip).toBeVisible();
   expect((await chip.getAttribute('style')) ?? '').toMatch(new RegExp(`--tag:\\s*${amber}`, 'i'));
 });
+
+test('the tag panel is reachable from the board itself, where the reader sees the cards', async ({
+  page,
+  request,
+}) => {
+  const { boardId } = await openBoard(page, request, uniqueUsername('tagsmenu'), ['Alpha']);
+  await page.getByTestId('open-board-settings').click();
+  await page.getByTestId('open-tags').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTestId('tag-settings')).toBeVisible();
+  await expect(dialog.getByTestId('tag-create-input')).toBeVisible();
+  // Closing it returns to the board without leaving the route.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe(`/boards/${boardId}`);
+});

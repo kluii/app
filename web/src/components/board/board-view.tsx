@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Copy, Lock, Plus, Settings2 } from 'lucide-react';
+import { Copy, Lock, Plus, Settings2, Tag } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../../api/client';
 import { failureMessage } from '../../lib/api-error';
@@ -34,6 +34,8 @@ import { CardEditorModal } from './card-editor-modal';
 import { CardRow } from './card-row';
 import { MembersDialog } from './members-dialog';
 import { ShareDialog } from './share-dialog';
+import { TagSettings } from './tag-settings';
+import { Dialog } from '../ui/dialog';
 import { ModerationDialog } from './moderation-dialog';
 import { useColumnDroppable, type MoveRequest } from './use-card-dnd';
 import { useKeyboardDrag } from './use-keyboard-drag';
@@ -984,6 +986,7 @@ function BoardSettingsMenu({
   onOpenDelete: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [tagsOpen, setTagsOpen] = useState(false);
   const { notify } = useToast();
   const { board, caller, members, pending_count } = boardState;
 
@@ -1003,82 +1006,98 @@ function BoardSettingsMenu({
   };
 
   return (
-    <DropdownMenu
-      label={t('board.settings.label')}
-      open={open}
-      onOpenChange={setOpen}
-      align="end"
-      trigger={(wiring) => (
-        <Button
-          {...wiring}
-          variant="secondary"
-          size="md"
-          title={t('board.settings.label')}
-          data-testid="open-board-settings"
-        >
-          <span className="relative inline-flex">
-            <Settings2 aria-hidden className="h-4 w-4" strokeWidth={1.5} />
-            {caller.can_moderate && pending_count > 0 ? (
-              <span
-                aria-hidden
-                data-testid="moderation-badge"
-                className="absolute -right-2 -top-2 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-key bg-danger px-0.5 font-mono text-mono-sm leading-none text-primary-foreground"
-              >
-                {pending_count}
-              </span>
-            ) : null}
-          </span>
-          <span className="hidden sm:inline">{t('board.settings.label')}</span>
-        </Button>
-      )}
-    >
-      <DropdownItem
-        icon={<Copy aria-hidden className="h-4 w-4" strokeWidth={1.5} />}
-        onSelect={() => void copyLink()}
-        testId="copy-board-link"
+    <>
+      <DropdownMenu
+        label={t('board.settings.label')}
+        open={open}
+        onOpenChange={setOpen}
+        align="end"
+        trigger={(wiring) => (
+          <Button
+            {...wiring}
+            variant="secondary"
+            size="md"
+            title={t('board.settings.label')}
+            data-testid="open-board-settings"
+          >
+            <span className="relative inline-flex">
+              <Settings2 aria-hidden className="h-4 w-4" strokeWidth={1.5} />
+              {caller.can_moderate && pending_count > 0 ? (
+                <span
+                  aria-hidden
+                  data-testid="moderation-badge"
+                  className="absolute -right-2 -top-2 inline-flex h-3.5 min-w-3.5 items-center justify-center rounded-key bg-danger px-0.5 font-mono text-mono-sm leading-none text-primary-foreground"
+                >
+                  {pending_count}
+                </span>
+              ) : null}
+            </span>
+            <span className="hidden sm:inline">{t('board.settings.label')}</span>
+          </Button>
+        )}
       >
-        {t('board.settings.copyLink')}
-      </DropdownItem>
-      {caller.can_manage ? (
-        <DropdownItem onSelect={then(onOpenShare)} testId="open-share">
-          {t('board.share.open')}
-        </DropdownItem>
-      ) : null}
-      {caller.can_manage ? (
         <DropdownItem
-          trailing={members.length}
-          onSelect={then(onOpenMembers)}
-          testId="open-members"
+          icon={<Copy aria-hidden className="h-4 w-4" strokeWidth={1.5} />}
+          onSelect={() => void copyLink()}
+          testId="copy-board-link"
         >
-          {t('board.members.open')}
+          {t('board.settings.copyLink')}
         </DropdownItem>
-      ) : null}
-      <DropdownItem onSelect={then(onOpenActivity)} testId="open-activity">
-        {t('board.activity.title')}
-      </DropdownItem>
-      {caller.can_export ? (
-        <DropdownItem onSelect={then(onOpenData)} testId="open-board-data">
-          {t('board.data.open')}
-        </DropdownItem>
-      ) : null}
-      {caller.can_moderate ? (
-        <DropdownItem
-          trailing={pending_count > 0 ? pending_count : undefined}
-          onSelect={then(onOpenModeration)}
-          testId="open-moderation"
-        >
-          {t('board.settings.moderation')}
-        </DropdownItem>
-      ) : null}
-      {caller.can_close ? (
-        <>
-          <DropdownSeparator />
-          <DropdownItem tone="danger" onSelect={then(onOpenDelete)} testId="open-delete-board">
-            {t('board.delete.open')}
+        {caller.can_manage ? (
+          <DropdownItem
+            icon={<Tag aria-hidden className="h-4 w-4" strokeWidth={1.5} />}
+            onSelect={then(() => setTagsOpen(true))}
+            testId="open-tags"
+          >
+            {t('board.tags.title')}
           </DropdownItem>
-        </>
+        ) : null}
+        {caller.can_manage ? (
+          <DropdownItem onSelect={then(onOpenShare)} testId="open-share">
+            {t('board.share.open')}
+          </DropdownItem>
+        ) : null}
+        {caller.can_manage ? (
+          <DropdownItem
+            trailing={members.length}
+            onSelect={then(onOpenMembers)}
+            testId="open-members"
+          >
+            {t('board.members.open')}
+          </DropdownItem>
+        ) : null}
+        <DropdownItem onSelect={then(onOpenActivity)} testId="open-activity">
+          {t('board.activity.title')}
+        </DropdownItem>
+        {caller.can_export ? (
+          <DropdownItem onSelect={then(onOpenData)} testId="open-board-data">
+            {t('board.data.open')}
+          </DropdownItem>
+        ) : null}
+        {caller.can_moderate ? (
+          <DropdownItem
+            trailing={pending_count > 0 ? pending_count : undefined}
+            onSelect={then(onOpenModeration)}
+            testId="open-moderation"
+          >
+            {t('board.settings.moderation')}
+          </DropdownItem>
+        ) : null}
+        {caller.can_close ? (
+          <>
+            <DropdownSeparator />
+            <DropdownItem tone="danger" onSelect={then(onOpenDelete)} testId="open-delete-board">
+              {t('board.delete.open')}
+            </DropdownItem>
+          </>
+        ) : null}
+      </DropdownMenu>
+      {tagsOpen ? (
+        <Dialog open onClose={() => setTagsOpen(false)} title={t('board.tags.title')}>
+          <TagSettings boardId={board.id} />
+        </Dialog>
       ) : null}
-    </DropdownMenu>
+    </>
   );
 }
 
