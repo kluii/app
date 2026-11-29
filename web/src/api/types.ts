@@ -81,6 +81,11 @@ export type Board = {
   created_at: string;
   updated_at: string;
   role?: MemberRole;
+  /** The list states these two; a single-board read may omit them. */
+  card_count?: number;
+  member_count?: number;
+  /** This reader's own star, never the board's. */
+  favorite?: boolean;
 };
 
 export type Column = { id: string; name: string; position: string };
@@ -109,7 +114,7 @@ export type Card = {
   column_id: string;
   title: string;
   description: string | null;
-  assignee: { id: string; username: string } | null;
+  assignee: { id: string; username: string; display_name: string | null } | null;
   assignee_label: string | null;
   actor_label: string | null;
   mine: boolean;
@@ -143,7 +148,13 @@ export type PendingCard = {
   expires_at: string;
 };
 
-export type Member = { user_id: string; username: string; role: MemberRole; joined_at?: string };
+export type Member = {
+  user_id: string;
+  username: string;
+  display_name: string | null;
+  role: MemberRole;
+  joined_at?: string;
+};
 
 export type Caller = {
   actor_kind: 'user' | 'agent' | 'link' | 'anon';

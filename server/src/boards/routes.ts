@@ -15,13 +15,19 @@ import {
   listBoardsFor,
   loadBoardFor,
   resolvePublicBoard,
+  setBoardFavorite,
   toBoardDto,
   toPolicy,
   updateBoard,
   boardUrl,
 } from './service.js';
 import { can } from '../lib/authz.js';
-import { createBoardSchema, patchBoardSchema, rotateSuffixSchema } from '../contracts/boards.js';
+import {
+  createBoardSchema,
+  favoriteBoardSchema,
+  patchBoardSchema,
+  rotateSuffixSchema,
+} from '../contracts/boards.js';
 import { toBoardMembers } from '../boards/members.js';
 import { boardStateFor } from './state.js';
 
@@ -65,6 +71,19 @@ export function registerBoardRoutes(app: FastifyInstance, context: AppContext): 
       id,
       parsed.data,
     );
+  });
+
+  /**
+   * The reader's star (docs/api.md §3). `PUT`, not `PATCH /boards/:id`: a
+   * favourite is not a board setting, and two members starring one board must
+   * never collide on the board's `expected_updated_at`.
+   */
+  app.put('/api/v1/boards/:id/favorite', async (request) => {
+    const actor = requireActor(request);
+    const { id } = request.params as { id: string };
+    const parsed = favoriteBoardSchema.safeParse(request.body);
+    if (!parsed.success) throw fromZod(parsed.error);
+    return setBoardFavorite(database(), actor, id, parsed.data.favorite);
   });
 
   app.delete('/api/v1/boards/:id', async (request, reply) => {

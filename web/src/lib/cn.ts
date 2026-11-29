@@ -9,7 +9,7 @@ import { extendTailwindMerge } from 'tailwind-merge';
  * the size and let a chip inherit 16 px next to a 12 px one (DESIGN.md §3).
  * The two vocabularies are declared here, once, from `tokens.css`.
  */
-const SIZE = ['h1', 'h2', 'h3', 'body', 'body-sm', 'label', 'mono', 'mono-sm'];
+const SIZE = ['h1', 'h2', 'h3', 'body', 'body-sm', 'label', 'mono', 'mono-sm', 'mono-xs'];
 
 const COLOUR = [
   'canvas',

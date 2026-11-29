@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createRoute, useNavigate } from '@tanstack/react-router';
-import { LayoutGrid, Search, SquareKanban, Upload } from 'lucide-react';
+import { LayoutGrid, Search, Square, SquareKanban, Upload } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../api/client';
 import type { Board, BoardIcon } from '../api/types';
@@ -12,7 +12,7 @@ import { Button } from '../components/ui/button';
 import { Dialog } from '../components/ui/dialog';
 import { EmptySlot } from '../components/ui/empty-slot';
 import { Field } from '../components/ui/field';
-import { Input, Select, Textarea } from '../components/ui/input';
+import { Input, Textarea } from '../components/ui/input';
 import { t } from '../i18n';
 import { failureMessage } from '../lib/api-error';
 import { cn } from '../lib/cn';
@@ -44,6 +44,7 @@ const canDelete = (board: Board): boolean => board.role === 'owner';
 function BoardsPage() {
   const navigate = useNavigate();
   const arrived = useArrival();
+  const { notify } = useToast();
   const [creating, setCreating] = useState(false);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<Board | null>(null);
@@ -54,6 +55,20 @@ function BoardsPage() {
   useShortcuts([{ key: 'n', handler: () => setCreating(true) }]);
 
   const items = boards.data?.items ?? [];
+
+  const favorite = useMutation({
+    mutationFn: ({ id, next }: { id: string; next: boolean }) => api.setBoardFavorite(id, next),
+    // The list is ordered server-side (starred first), so a write re-reads it
+    // rather than patching one tile: a reorder that only happened locally would
+    // disagree with the next load.
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: queryKeys.boards }),
+    onError: (cause) => notify(failureMessage(cause)),
+  });
+
+  const toggleFavorite = (board: Board): void => {
+    favorite.mutate({ id: board.id, next: board.favorite !== true });
+  };
+
   // The overview counts the account, not the current filter.
   const ownedCount = items.filter((board) => board.role === 'owner').length;
   // Folded on both sides: a reader who types `marche` finds `Marché`.
@@ -130,6 +145,15 @@ function BoardsPage() {
               </dt>
               <dd className="order-1 font-display text-h2">{items.length - ownedCount}</dd>
             </div>
+            {/* Cards across every board the account can read, shared included:
+                the board count answers "how many places", this answers "how much
+                work". Summed from the list the server already counted. */}
+            <div className="flex items-baseline gap-2">
+              <dt className="order-2 text-mono-sm text-ink-subtle">{t('boards.overview.cards')}</dt>
+              <dd className="order-1 font-display text-h2">
+                {items.reduce((total, board) => total + (board.card_count ?? 0), 0)}
+              </dd>
+            </div>
           </dl>
           {boards.data.items.length === 0 ? (
             <EmptySlot
@@ -154,6 +178,7 @@ function BoardsPage() {
                           board={board}
                           onEdit={canManage(board) ? () => setEditing(board) : undefined}
                           onDelete={canDelete(board) ? () => setDeleting(board) : undefined}
+                          onFavorite={() => toggleFavorite(board)}
                         />
                       </li>
                     ))}
@@ -173,6 +198,7 @@ function BoardsPage() {
                           board={board}
                           onEdit={canManage(board) ? () => setEditing(board) : undefined}
                           onDelete={canDelete(board) ? () => setDeleting(board) : undefined}
+                          onFavorite={() => toggleFavorite(board)}
                         />
                       </li>
                     ))}
@@ -267,16 +293,61 @@ function NewBoardDialog({
             onChange={(event) => setName(event.target.value)}
           />
         </Field>
-        <Field label={t('boards.new.template')} htmlFor="board-template">
-          <Select
-            id="board-template"
-            value={template}
-            onChange={(event) => setTemplate(event.target.value === 'blank' ? 'blank' : 'classic')}
+        {/* Two cards, the shape the import dialog already uses: a control that
+            changes what the board will contain deserves its own surface and a
+            sentence, not a two-word option in a select. */}
+        <div className="flex flex-col gap-1">
+          <span className="text-label font-medium text-ink-muted">{t('boards.new.template')}</span>
+          <div
+            className="grid grid-cols-2 gap-2"
+            role="radiogroup"
+            aria-labelledby="board-template"
           >
-            <option value="classic">{t('boards.template.classic')}</option>
-            <option value="blank">{t('boards.template.blank')}</option>
-          </Select>
-        </Field>
+            {(
+              [
+                {
+                  value: 'classic' as const,
+                  mark: <SquareKanban size={16} strokeWidth={1.5} />,
+                  name: t('boards.template.classic'),
+                  hint: t('boards.template.classicHint'),
+                },
+                {
+                  value: 'blank' as const,
+                  mark: <Square size={16} strokeWidth={1.5} />,
+                  name: t('boards.template.blank'),
+                  hint: t('boards.template.blankHint'),
+                },
+              ] as const
+            ).map((choice) => (
+              <button
+                key={choice.value}
+                type="button"
+                role="radio"
+                id={choice.value === 'classic' ? 'board-template' : undefined}
+                aria-checked={template === choice.value}
+                data-testid={`board-template-${choice.value}`}
+                onClick={() => setTemplate(choice.value)}
+                className={cn(
+                  'flex flex-col items-start gap-2 rounded-sm border border-border p-3 text-left transition-colors duration-[var(--dur-fast)] hover:bg-surface-2',
+                  template === choice.value &&
+                    'border-border-strong bg-surface-muted shadow-[var(--shadow-active)]',
+                )}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'flex size-8 items-center justify-center rounded-key border border-border text-ink-muted',
+                    template === choice.value && 'border-border-strong text-ink',
+                  )}
+                >
+                  {choice.mark}
+                </span>
+                <span className="text-body-sm font-medium text-ink">{choice.name}</span>
+                <span className="text-body-sm text-ink-muted">{choice.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
       </div>
     </Dialog>
   );

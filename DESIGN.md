@@ -30,6 +30,7 @@ typography:
   label: { fontFamily: Inter, fontSize: 13px, fontWeight: 500, lineHeight: 1.4, letterSpacing: "0.05em" }
   mono: { fontFamily: JetBrains Mono, fontSize: 13px, fontWeight: 400, lineHeight: 1.5, letterSpacing: "0em" }
   mono-sm: { fontFamily: JetBrains Mono, fontSize: 12px, fontWeight: 400, lineHeight: 1.4, letterSpacing: "0.02em" }
+  mono-xs: { fontFamily: JetBrains Mono, fontSize: 11px, fontWeight: 400, lineHeight: 1.45, letterSpacing: "0.02em" }
 rounded: { key: 4px, sm: 8px, full: 9999px }
 spacing: { "1": 4px, "2": 8px, "3": 12px, "4": 16px, "6": 24px, "8": 32px, "12": 48px, "16": 64px }
 components:
@@ -105,8 +106,10 @@ An instance admin may set an accent (K5-01), the only palette override:
 ## 3. Typography
 
 Newsreader for `h1` (32) and `h2` (24); Inter for `h3` (16), `body` (16), `body-sm` (14), `label` (13); JetBrains Mono for `mono`
-(13) and `mono-sm` (12). Three self-hosted latin subsets, because the CSP is `font-src 'self'`.
+(13), `mono-sm` (12) and `mono-xs` (11). Three self-hosted latin subsets, because the CSP is `font-src 'self'`.
 
+- **`mono-xs` (11 px) exists for one place: a card's description snippet.** The card's title is what a reader scans; the snippet
+  sits under it and must not compete, and 12 px was reading as a second title. Nothing else may use it.
 - **The serif never drops below 24 px** and never carries a body, a label or a button. A page title is `text-h1`; a dialog, a panel
   and the board's own title are `text-h2`.
 - **Tracking is a token, never a component decision**: `--tracking-body` (0.02 em), `--tracking-small` (0.04 em),
@@ -166,11 +169,17 @@ never at a call site.
   only inside a destructive confirm. Disabled is 40 % opacity; `loading` also sets `aria-busy`.
 - **Input / Select.** `--surface`, 1 px `--control-border`, 36 high, 8 px radius; focus is a 2 px `--focus` outline at a 2 px
   offset. A select is `appearance-none` with a `ChevronDown` 16 and `pr-8` — never the OS frame.
-- **Card.** `--card`, 1 px `--border`, **4 px radius**, padding 12 on four sides, title `body-sm` at 500. Hover raises the border
-  to `--border-strong` and nothing lifts. A done card shows a filled tick and a strikethrough, one glyph, one meaning; its reopen
+- **Card.** `--card`, 1 px `--border`, **4 px radius**, padding 12 on four sides, title `body-sm` at 500, description snippet
+  `mono-xs` in `--ink-subtle`. Hover raises the border to `--border-strong` and nothing lifts. An assignee is a person: a 14 px
+  identicon and their display name, the handle only when they set no name (`web/src/components/ui/avatar.tsx`). A done card shows a filled tick and a strikethrough, one glyph, one meaning; its reopen
   control is `Undo2`, not a second check.
 - **Column.** `--column`, 1 px `--border`, 8 px radius, 288 wide, padding 8, cards stacked at 8, a `label` header with a mono
   count, a ghost `Add card` footer at 4 px radius.
+- **Board tile.** `--card`, 1 px `--border`, 8 px radius, padding 16, **96 px floor** and no ceiling: a tile that states its
+  counts is one line taller, and four tiles in a row still share one height. It carries the icon and the name, the description,
+  one line of figures (cards, members), then visibility · role and the date. The star sits top-right on its own and is always
+  visible when set — a favourite a reader has to hover to find is not a favourite; edit and delete wait for the pointer and sit
+  left of it.
 - **Tag chip.** 20 high, 4 px radius, `mono-sm`: a 1 px `--border` with no fill when neutral, so it reads on a card and on the raised panel alike, `--tag-bg` + `--tag-line` + a 2 px bar
   when coloured (§2.3).
 - **Dialog.** A native `<dialog>` — focus trap, `Esc`, inert background, restoration come from the platform. `--surface-raised`,

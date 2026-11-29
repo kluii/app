@@ -166,6 +166,11 @@ export const HUMAN_ONLY_ROUTES: { method: string; path: string; why: string }[] 
     why: 'Removing a person is an account action.',
   },
   {
+    method: 'PUT',
+    path: '/api/v1/boards/:id/favorite',
+    why: 'A star is the reader’s own preference on their membership row; an agent key has no list to order.',
+  },
+  {
     method: 'POST',
     path: '/api/v1/boards/:id/transfer',
     why: 'Ownership moves only between accounts.',

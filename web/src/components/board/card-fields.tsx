@@ -23,6 +23,7 @@ import { t } from '../../i18n';
 import { cn } from '../../lib/cn';
 import { restoreFocus } from '../../lib/focus';
 import { formatDate } from '../../lib/format';
+import { Avatar, personName } from '../ui/avatar';
 import { Calendar, dayKey } from '../ui/calendar';
 import { Textarea } from '../ui/input';
 import { Listbox, type ListboxOption } from '../ui/listbox';
@@ -457,7 +458,7 @@ export function AssigneeField({
   saving,
   onChange,
 }: {
-  assignee: { id: string; username: string } | null;
+  assignee: { id: string; username: string; display_name: string | null } | null;
   /** A v1 display name: shown, not selectable. */
   label: string | null;
   members: Member[];
@@ -465,11 +466,20 @@ export function AssigneeField({
   saving: boolean;
   onChange: (next: Member | null) => void;
 }) {
-  const shown = assignee !== null ? `@${assignee.username}` : (label ?? t('board.card.nobody'));
+  // A person is shown by their picture and their name; the handle only stands
+  // in when no name was set. A free label is not a person, so it keeps the
+  // generic glyph and never gets a face.
+  const shown = assignee !== null ? personName(assignee) : (label ?? t('board.card.nobody'));
   return (
     <PopoverField
       label={t('board.card.assignee')}
-      icon={<User aria-hidden className={ICON} strokeWidth={1.5} />}
+      icon={
+        assignee === null ? (
+          <User aria-hidden className={ICON} strokeWidth={1.5} />
+        ) : (
+          <Avatar username={assignee.username} size={16} />
+        )
+      }
       text={shown}
       muted={assignee === null && label === null}
       editable={editable}
@@ -495,7 +505,7 @@ function AssigneeList({
   members,
   onPick,
 }: {
-  assignee: { id: string; username: string } | null;
+  assignee: { id: string; username: string; display_name: string | null } | null;
   members: Member[];
   onPick: (member: Member | null) => void;
 }) {
@@ -518,11 +528,20 @@ function AssigneeList({
       trailing: tick(assignee === null),
     });
   }
-  for (const member of members.filter((entry) => entry.username.toLowerCase().includes(needle))) {
+  // The search matches the name as well as the handle: a reader looks for the
+  // person they know, and that is the display name.
+  const haystack = (member: Member): string =>
+    `${member.display_name ?? ''} ${member.username}`.toLowerCase();
+  for (const member of members.filter((entry) => haystack(entry).includes(needle))) {
     options.push({
       id: member.user_id,
       selected: member.user_id === assignee?.id,
-      content: <span className="truncate font-mono text-mono-sm">@{member.username}</span>,
+      content: (
+        <span className="flex min-w-0 items-center gap-2">
+          <Avatar username={member.username} size={16} />
+          <span className="truncate text-body-sm">{personName(member)}</span>
+        </span>
+      ),
       trailing: tick(member.user_id === assignee?.id),
     });
   }

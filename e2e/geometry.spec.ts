@@ -397,7 +397,10 @@ test('four boards are four tiles on one row, all the same height', async ({ page
   // One row: one y, one height, and 16 between two neighbours.
   expect(new Set(boxes.map((tile) => tile.y)).size, 'tiles share one row').toBe(1);
   expect(new Set(boxes.map((tile) => tile.height)).size, 'tiles share one height').toBe(1);
-  expect(first.height, 'tile height').toBe(96);
+  // 96 is the floor (DESIGN.md §7), not the height: a tile that states its card
+  // and member counts carries one more line than the tile the floor was drawn
+  // for, and the four still have to agree with each other.
+  expect(first.height, 'tile height').toBeGreaterThanOrEqual(96);
   expect(second.x - first.right, 'gap between two tiles').toBe(16);
   expect(last.right - first.x, 'four tiles fit the content width').toBe(1392);
 });

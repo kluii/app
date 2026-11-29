@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Link } from '@tanstack/react-router';
-import { Lock, Pencil, Trash2 } from 'lucide-react';
+import { Lock, Pencil, Star, Trash2, Users } from 'lucide-react';
 import type { Board, PublicBoard } from '../../api/types';
 import { t } from '../../i18n';
 import { cn } from '../../lib/cn';
@@ -29,11 +29,15 @@ export function BoardTile({
   board,
   onEdit,
   onDelete,
+  onFavorite,
 }: {
   board: Board;
   onEdit?: () => void;
   onDelete?: () => void;
+  /** The reader's own star: every member has one, so it is never role-gated. */
+  onFavorite?: () => void;
 }) {
+  const favorite = board.favorite === true;
   return (
     <div className="group relative h-full w-full">
       <div className={TILE}>
@@ -47,19 +51,21 @@ export function BoardTile({
             >
               {board.icon === null ? null : <BoardIconGlyph name={board.icon} size={20} />}
             </span>
-            <span className="line-clamp-2 min-w-0 text-h3 text-ink">{board.name}</span>
+            <span className="line-clamp-2 min-w-0 pr-16 text-h3 text-ink">{board.name}</span>
           </span>
           {board.description === null ? null : (
             <p className="line-clamp-1 text-body-sm text-ink-muted">{board.description}</p>
           )}
         </div>
-        <TileMeta
-          className="pointer-events-none"
-          visibility={t(`boards.meta.${board.visibility}`)}
-          role={board.role === undefined ? null : t(`board.role.${board.role}`)}
-          closed={board.closed_at !== null}
-          updatedAt={board.updated_at}
-        />
+        <div className="pointer-events-none flex flex-col gap-1">
+          <TileCounts cards={board.card_count} members={board.member_count} />
+          <TileMeta
+            visibility={t(`boards.meta.${board.visibility}`)}
+            role={board.role === undefined ? null : t(`board.role.${board.role}`)}
+            closed={board.closed_at !== null}
+            updatedAt={board.updated_at}
+          />
+        </div>
       </div>
       <Link
         to="/boards/$boardId"
@@ -68,8 +74,31 @@ export function BoardTile({
         aria-label={t('boards.tile.open', { name: board.name })}
         className="absolute inset-0 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
       />
+      {/* The star is always on screen when it is set: a favourite a reader has
+          to hover to find is not a favourite. Edit and delete still wait for
+          the pointer, and they sit left of the star so the two never overlap. */}
+      {onFavorite === undefined ? null : (
+        <button
+          type="button"
+          onClick={onFavorite}
+          aria-pressed={favorite}
+          aria-label={t(favorite ? 'boards.tile.unfavorite' : 'boards.tile.favorite')}
+          data-testid={`board-favorite-${board.id}`}
+          className={cn(
+            'absolute right-2 top-2 z-10 flex h-7 w-7 items-center justify-center rounded-key bg-surface-raised/90 transition-colors duration-[var(--dur-fast)] hover:text-ink',
+            favorite ? 'text-ink' : 'text-ink-subtle',
+          )}
+        >
+          <Star
+            aria-hidden="true"
+            size={16}
+            strokeWidth={1.5}
+            fill={favorite ? 'currentColor' : 'none'}
+          />
+        </button>
+      )}
       {onEdit === undefined && onDelete === undefined ? null : (
-        <div className="absolute right-2 top-2 z-10 flex items-center gap-1 opacity-100 [@media(pointer:coarse)]:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+        <div className="absolute right-10 top-2 z-10 flex items-center gap-1 opacity-100 [@media(pointer:coarse)]:opacity-100 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
           {onEdit === undefined ? null : (
             <button
               type="button"
@@ -95,6 +124,22 @@ export function BoardTile({
         </div>
       )}
     </div>
+  );
+}
+
+/** The two figures a tile states: how much work is on it, and how many people. */
+function TileCounts({ cards, members }: { cards?: number; members?: number }) {
+  if (cards === undefined || members === undefined) return null;
+  return (
+    <span className="flex items-center gap-3 font-mono text-mono-sm text-ink-subtle">
+      <span className="tabular-nums">
+        {t(cards === 1 ? 'boards.tile.cardsOne' : 'boards.tile.cards', { count: cards })}
+      </span>
+      <span className="flex items-center gap-1 tabular-nums">
+        <Users aria-hidden="true" size={12} strokeWidth={1.5} />
+        {t(members === 1 ? 'boards.tile.membersOne' : 'boards.tile.members', { count: members })}
+      </span>
+    </span>
   );
 }
 

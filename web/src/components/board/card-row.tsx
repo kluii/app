@@ -5,8 +5,8 @@ import type { Card, Column } from '../../api/types';
 import { t } from '../../i18n';
 import { cn } from '../../lib/cn';
 import { formatDate } from '../../lib/format';
-import { atUsername } from '../../lib/username';
 import { Button } from '../ui/button';
+import { Avatar, personName } from '../ui/avatar';
 import { CardMenu } from './card-menu';
 import { TagChip } from './tag-chip';
 import { useCardDnd, type MoveRequest } from './use-card-dnd';
@@ -68,10 +68,10 @@ export function CardRow({
   onSettle: (cardId: string) => void;
 }) {
   const due = card.due_at ? formatDate(card.due_at) : null;
-  // A member is an identity, so it carries its at sign; `assignee_label` is
+  // A member is a person: their picture and their name. `assignee_label` is
   // whatever an anonymous author typed, and keeps saying exactly that.
   const assignee =
-    card.assignee === null ? (card.assignee_label ?? null) : atUsername(card.assignee.username);
+    card.assignee === null ? (card.assignee_label ?? null) : personName(card.assignee);
   const { ref, dragging, consumeDragClick } = useCardDnd({
     card,
     cards,
@@ -132,7 +132,7 @@ export function CardRow({
             not a clamp one line in. The clamp only caps: a short description
             stays one line tall. */}
         {card.description ? (
-          <p className="line-clamp-3 text-mono-sm text-ink-subtle">{snippet(card.description)}</p>
+          <p className="line-clamp-3 text-mono-xs text-ink-subtle">{snippet(card.description)}</p>
         ) : null}
 
         {card.tags.length > 0 ? (
@@ -154,11 +154,16 @@ export function CardRow({
                 {due}
               </span>
             ) : null}
-            {assignee ? (
+            {assignee === null ? null : card.assignee === null ? (
               <span className="ml-auto max-w-24 truncate font-mono text-mono-sm text-ink-subtle">
                 {assignee}
               </span>
-            ) : null}
+            ) : (
+              <span className="ml-auto flex min-w-0 max-w-32 items-center gap-1">
+                <Avatar username={card.assignee.username} size={14} />
+                <span className="truncate text-mono-sm text-ink-subtle">{assignee}</span>
+              </span>
+            )}
           </span>
         ) : null}
       </div>

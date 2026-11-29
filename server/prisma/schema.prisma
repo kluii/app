@@ -344,6 +344,9 @@ model BoardMember {
   board_id   String
   user_id    String
   role       MemberRole
+  /// A favourite is a fact about this membership, never about the board:
+  /// one member's star must not reorder another member's list.
+  favorite   Boolean    @default(false)
   created_at DateTime   @default(now())
   updated_at DateTime   @default(now()) @updatedAt
 

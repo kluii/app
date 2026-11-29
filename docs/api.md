@@ -78,11 +78,11 @@ The anonymous buckets are keyed on `request.ip`, which only honours `X-Forwarded
 { "board": { … },
   "columns":[{"id":"col_…","name":"To Do","position":"1024"}],
   "cards":[{"id":"crd_…","column_id":"col_…","title":"Wire the digest","description":null,
-            "assignee":{"id":"usr_…","username":"will"},"assignee_label":null,
+            "assignee":{"id":"usr_…","username":"will","display_name":"Will"},"assignee_label":null,
             "due_at":null,"done":false,"position":"1024",
             "tags":[{"id":"tag_…","name":"api","color":"#8B5CF6"}],
             "created_at":"…","updated_at":"…"}],
-  "members":[{"user_id":"usr_…","username":"will","role":"owner"}],
+  "members":[{"user_id":"usr_…","username":"will","display_name":"Will","role":"owner"}],
   "caller":{"actor_kind":"user","role":"owner","label":"will",
             "can_write":true,"can_manage":true,"can_moderate":false,
             "can_delete_card":true,"can_move_card":true,"can_comment":true,
@@ -168,7 +168,8 @@ the same address. Both take effect on the next request, with no restart.
 
 | Method | Path | Notes |
 |---|---|---|
-| `GET` | `/boards` | Boards the actor can read, `{items:[…]}`, newest activity first. Includes role. Closed boards are listed with `closed_at` set (there is no archive, D-53). |
+| `GET` | `/boards` | Boards the actor can read, `{items:[…]}`, starred first then newest activity. Each item is a Board plus `role`, `card_count`, `member_count` and `favorite` (this member's own star). Closed boards are listed with `closed_at` set (there is no archive, D-53). |
+| `PUT` | `/boards/:id/favorite` | `{favorite: boolean}` → `{favorite}`. The reader's own star, on their membership row: every member may set it, and one member's star never reorders another member's list. `404` for a board the actor cannot read, `400` for any other body. |
 | `POST` | `/boards` | `{name, description?, icon?, visibility?, template?}`. `201` + Board. Default visibility `private`. `description` is trimmed, 1–280 chars; `icon` is one of the closed set in §2. A template seeds columns (`classic`: To Do / Doing / Done; `blank`: none). |
 | `GET` | `/boards/:id` | Board without content. `404` if unreadable. |
 | `PATCH` | `/boards/:id` | `{name?, description?, icon?, slug?, visibility?, link_role?, anon_write?, expected_updated_at?}`. `description: null` or `icon: null` clears the field; a field not sent is left untouched. Changing to `private` forces `link_role:none` and `anon_write:off` in the same transaction. Changing to `link` generates a suffix if absent. |
@@ -244,7 +245,7 @@ the same address. Both take effect on the next request, with no restart.
 
 **Anonymous actors.** `POST /boards/:id/cards` as an anonymous actor answers `201` on `anon_write: open` (the card carries `actor_label` and `mine: true` for its author) and `202 {status:"pending", id, title}` on `moderated` — no card, no event, one `PendingCard`. `POST /boards/:id/cards/bulk` takes the same branch: `201 {created}` on `open`, `202 {status:"pending", items:[{id,title}…]}` on `moderated`, one queue row per item in one transaction. `off` answers `403` on both. `PATCH /cards/:id` accepts only changes to `title`, `description` and `done`, and only on a card whose `anon_actor_id` is the caller's; anything else is `403` naming the field. `DELETE`, `move` and comments are always `403` for an anonymous actor.
 
-**Card field rules.** `title` 1–200 chars, trimmed, no newline. `description` ≤ 10 000 chars, markdown subset (no raw HTML, no images). `tags` ≤ 8 entries, each `{name, color?}`; `name` is 1–24 chars `[a-z0-9-]`, normalised lowercase, deduplicated; a bare string in the `tags` array is accepted on input as shorthand for `{name}`. Responses always emit objects `{id, name, color}`, where `id` is the **board tag's** id. A `color` on an input is honoured only when it creates the board's tag row — a card write never recolours an existing tag (that is `PATCH /tags/:id`); omitted or `null`, a newly created tag is the neutral chip — the web app sends a preset colour of its own accord. `due_at` ISO date or datetime, stored UTC. `assignee` is a member user id; `assignee_label` is a display name (v1 import, anonymous creation) — setting both is a `400`. `done` is a boolean on the card; toggling it records `card.completed` / `card.reopened`.
+**Card field rules.** `title` 1–200 chars, trimmed, no newline. `description` ≤ 10 000 chars, markdown subset (no raw HTML, no images). `tags` ≤ 8 entries, each `{name, color?}`; `name` is 1–24 chars `[a-z0-9-]`, normalised lowercase, deduplicated; a bare string in the `tags` array is accepted on input as shorthand for `{name}`. Responses always emit objects `{id, name, color}`, where `id` is the **board tag's** id. A `color` on an input is honoured only when it creates the board's tag row — a card write never recolours an existing tag (that is `PATCH /tags/:id`); omitted or `null`, a newly created tag is the neutral chip — the web app sends a preset colour of its own accord. `due_at` ISO date or datetime, stored UTC. `assignee` is a member user id; `assignee` replies carry `{id, username, display_name}` and `members` carry `display_name` (`null` when the account set none), so a client shows the person's name and only falls back to the handle; `assignee_label` is a display name (v1 import, anonymous creation) — setting both is a `400`. `done` is a boolean on the card; toggling it records `card.completed` / `card.reopened`.
 
 ### 6.1 `POST /cards/:id/move`
 

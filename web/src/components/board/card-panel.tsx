@@ -71,7 +71,7 @@ type Values = {
   description: string | null;
   tags: Tag[];
   due_at: string | null;
-  assignee: { id: string; username: string } | null;
+  assignee: { id: string; username: string; display_name: string | null } | null;
   assignee_label: string | null;
 };
 
@@ -202,7 +202,14 @@ function ReadPanel({
           ...(card.assignee_label ? { assignee_label: null } : {}),
         },
         optimistic: {
-          assignee: member === null ? null : { id: member.user_id, username: member.username },
+          assignee:
+            member === null
+              ? null
+              : {
+                  id: member.user_id,
+                  username: member.username,
+                  display_name: member.display_name,
+                },
           assignee_label: null,
         },
       }),
@@ -362,7 +369,14 @@ function CreatePanel({
     onAssignee: (member) =>
       set({
         member,
-        assignee: member === null ? null : { id: member.user_id, username: member.username },
+        assignee:
+          member === null
+            ? null
+            : {
+                id: member.user_id,
+                username: member.username,
+                display_name: member.display_name,
+              },
       }),
     onCreateTag: createTag,
   };

@@ -37,7 +37,11 @@ describe('board filters', () => {
       title: 'Review copy',
       description: 'the landing paragraph',
       tags: [{ id: 'tag_docs', name: 'docs', color: null }],
-      assignee: { id: 'usr_0000000000000000000000', username: 'ana' },
+      assignee: {
+        id: 'usr_0000000000000000000000',
+        username: 'ana',
+        display_name: null,
+      },
     }),
     card({ title: 'Anonymous card', assignee_label: 'visitor' }),
   ];

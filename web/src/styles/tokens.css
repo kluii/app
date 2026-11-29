@@ -286,6 +286,14 @@
   --text-mono-sm--line-height: 1.4;
   --text-mono-sm--letter-spacing: var(--tracking-body);
   --text-mono-sm--font-weight: 400;
+
+  /* The one step below the ledger voice, for a card's description only: the
+     card's title is what a reader scans, and the snippet must sit under it
+     without competing (DESIGN.md §3). */
+  --text-mono-xs: 11px;
+  --text-mono-xs--line-height: 1.45;
+  --text-mono-xs--letter-spacing: var(--tracking-body);
+  --text-mono-xs--font-weight: 400;
 }
 
 /* ── Tracking ──────────────────────────────────────────────────────────────

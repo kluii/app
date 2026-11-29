@@ -56,7 +56,19 @@ export type LoadedBoard = {
   decision: ReturnType<typeof can>;
 };
 
-export type BoardListDto = BoardDto & { role: MemberRole };
+/**
+ * What the list screen needs beyond the board itself: the reader's role, the
+ * two counts the tile states, and whether this reader starred it. The counts
+ * are the board's, read from the board — never from the cards the client
+ * happens to hold.
+ */
+export type BoardListDto = BoardDto & {
+  role: MemberRole;
+  card_count: number;
+  member_count: number;
+  /** This member's own star, never the board's. */
+  favorite: boolean;
+};
 
 /**
  * The boards an actor may read, and the one place that answers it
@@ -79,15 +91,30 @@ export async function listBoardsFor(
   if (actor.kind !== 'user' && actor.kind !== 'agent') return { items: [] };
   const memberships = await db.boardMember.findMany({
     where: { user_id: actor.userId },
-    include: { board: { include: { owner: { select: { id: true, username: true } } } } },
-    orderBy: [{ board: { updated_at: 'desc' } }, { board_id: 'asc' }],
+    include: {
+      board: {
+        include: {
+          owner: { select: { id: true, username: true } },
+          _count: { select: { cards: true, members: true } },
+        },
+      },
+    },
+    // Starred boards first, then the ones that moved most recently: the list
+    // has to answer "what am I working on" before "what exists".
+    orderBy: [{ favorite: 'desc' }, { board: { updated_at: 'desc' } }, { board_id: 'asc' }],
   });
   const items = memberships
     .filter(
       (membership) =>
         can(actor, 'board.read', toPolicy(membership.board), { role: membership.role }).allow,
     )
-    .map((membership) => ({ ...toBoardDto(membership.board, publicUrl), role: membership.role }));
+    .map((membership) => ({
+      ...toBoardDto(membership.board, publicUrl),
+      role: membership.role,
+      card_count: membership.board._count.cards,
+      member_count: membership.board._count.members,
+      favorite: membership.favorite,
+    }));
   return { items };
 }
 
@@ -384,6 +411,31 @@ export async function createBoard(context: BoardWrite, input: CreateBoardInput):
     actorLabel: actor.kind,
   });
   return toBoardDto(board, context.publicUrl);
+}
+
+/**
+ * The reader's own star on a board (docs/api.md §3).
+ *
+ * A favourite is a preference, not a permission: every member may star any
+ * board they can already read, and a link or an anonymous visitor has no row to
+ * write. It is deliberately not a board field — two members starring the same
+ * board is two independent facts.
+ */
+export async function setBoardFavorite(
+  db: Db,
+  actor: Actor,
+  boardId: string,
+  favorite: boolean,
+): Promise<{ favorite: boolean }> {
+  if (actor.kind !== 'user' && actor.kind !== 'agent') throw boardNotFound();
+  const loaded = await loadBoardFor(db, actor, boardId, 'board.read');
+  assertAllowed(loaded.decision);
+  const row = await db.boardMember.update({
+    where: { board_id_user_id: { board_id: boardId, user_id: actor.userId } },
+    data: { favorite },
+    select: { favorite: true },
+  });
+  return { favorite: row.favorite };
 }
 
 export async function updateBoard(

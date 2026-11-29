@@ -42,6 +42,9 @@ export const createBoardSchema = z.object({
   template: z.enum(['classic', 'blank']).optional(),
 });
 
+/** The reader's own star on a board. Nothing else is writable through it. */
+export const favoriteBoardSchema = z.object({ favorite: z.boolean() }).strict();
+
 export const patchBoardSchema = z
   .object({
     name: boardNameSchema.optional(),

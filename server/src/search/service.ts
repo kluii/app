@@ -110,14 +110,19 @@ async function resolveAssigneeId(
 async function assigneesFor(
   db: Db,
   rows: { assignee_id: string | null }[],
-): Promise<Map<string, { id: string; username: string }>> {
+): Promise<Map<string, { id: string; username: string; display_name: string | null }>> {
   const ids = [
     ...new Set(rows.map((row) => row.assignee_id).filter((id): id is string => id !== null)),
   ];
   if (ids.length === 0) return new Map();
   const users = await db.user.findMany({
     where: { id: { in: ids } },
-    select: { id: true, username: true },
+    select: { id: true, username: true, display_name: true },
   });
-  return new Map(users.map((user) => [user.id, { id: user.id, username: user.username }]));
+  return new Map(
+    users.map((user) => [
+      user.id,
+      { id: user.id, username: user.username, display_name: user.display_name },
+    ]),
+  );
 }

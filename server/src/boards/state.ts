@@ -41,7 +41,7 @@ export async function boardStateFor(
     assigneeIds.length > 0
       ? await db.user.findMany({
           where: { id: { in: assigneeIds } },
-          select: { id: true, username: true },
+          select: { id: true, username: true, display_name: true },
         })
       : [];
   const assigneeById = new Map(assignees.map((user) => [user.id, user]));

@@ -40,7 +40,7 @@ export type CardDto = {
   column_id: string;
   title: string;
   description: string | null;
-  assignee: { id: string; username: string } | null;
+  assignee: { id: string; username: string; display_name: string | null } | null;
   assignee_label: string | null;
   /** The display name an anonymous actor chose; null for every other actor. */
   actor_label: string | null;
@@ -57,6 +57,8 @@ export type CardDto = {
 export type MemberDto = {
   user_id: string;
   username: string;
+  /** What the card and the member list say: the name, or nothing. */
+  display_name: string | null;
   role: MemberRoleDto;
   joined_at?: string;
 };

@@ -27,6 +27,14 @@ No new environment variable. One schema migration
 - The board's settings menu carries a Tags panel: one row per tag, rename,
   colour, delete with the card count, and creation; the card editor picks from
   that vocabulary instead of typing a word that may already exist.
+- **A board list states its facts and its favourites.** `GET /api/v1/boards` items
+  carry `card_count`, `member_count` and `favorite`, starred first. `PUT
+  /api/v1/boards/:id/favorite` `{favorite}` writes the star on the caller's own
+  membership row (`board_members.favorite`, migration
+  `20261129193000_board_member_favorite`), so one member's star never reorders
+  another member's list. No MCP tool: a star is a reader's preference.
+- `members` and a card's `assignee` now carry `display_name`, so a client shows
+  the person's name and falls back to the handle.
 - A filter reports itself as a count inside the Filter button. The removable
   chip strip that sat between the header and the columns is gone, and a filter
   is switched off in the panel that set it.

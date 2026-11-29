@@ -47,7 +47,7 @@ export function toColumnDto(column: {
 
 export function toCardDto(
   card: Prisma.CardGetPayload<{ include: { tags: { include: { tag: true } } } }>,
-  assignee: { id: string; username: string } | null,
+  assignee: { id: string; username: string; display_name: string | null } | null,
   viewer?: Actor | null,
 ): CardDto {
   const tags: TagDto[] = card.tags
@@ -373,15 +373,19 @@ export async function resolveAssignee(
   db: Db,
   boardId: string,
   reference: string,
-): Promise<{ id: string; username: string } | null> {
+): Promise<{ id: string; username: string; display_name: string | null } | null> {
   const byUsername = await db.boardMember.findFirst({
     where: { board_id: boardId, user: { username: reference.toLowerCase() } },
-    include: { user: { select: { id: true, username: true } } },
+    include: {
+      user: { select: { id: true, username: true, display_name: true } },
+    },
   });
   if (byUsername) return byUsername.user;
   const byId = await db.boardMember.findFirst({
     where: { board_id: boardId, user_id: reference },
-    include: { user: { select: { id: true, username: true } } },
+    include: {
+      user: { select: { id: true, username: true, display_name: true } },
+    },
   });
   return byId ? byId.user : null;
 }
@@ -472,7 +476,10 @@ export async function bulkCreateCards(
   assertAllowed(loaded.decision);
   await requireColumnInBoard(db, boardId, input.column);
 
-  const assignees = new Map<string, { id: string; username: string } | null>();
+  const assignees = new Map<
+    string,
+    { id: string; username: string; display_name: string | null } | null
+  >();
   for (const item of input.items) {
     if (item.assignee !== undefined && !assignees.has(item.assignee)) {
       assignees.set(item.assignee, await resolveAssignee(db, boardId, item.assignee));
@@ -553,7 +560,7 @@ export async function readCard(
     card.assignee_id
       ? db.user.findUnique({
           where: { id: card.assignee_id },
-          select: { id: true, username: true },
+          select: { id: true, username: true, display_name: true },
         })
       : Promise.resolve(null),
     db.comment.count({ where: { card_id: card.id } }),
@@ -661,7 +668,7 @@ export async function updateCard(
   const assignee = updated.assignee_id
     ? await db.user.findUnique({
         where: { id: updated.assignee_id },
-        select: { id: true, username: true },
+        select: { id: true, username: true, display_name: true },
       })
     : null;
   commitEvent(context.hub, {
