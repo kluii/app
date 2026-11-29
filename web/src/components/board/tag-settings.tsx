@@ -22,6 +22,8 @@ import { Button } from '../ui/button';
 import { EmptySlot } from '../ui/empty-slot';
 import { Input } from '../ui/input';
 import { TagChip } from './tag-chip';
+import { Popover } from '../ui/popover';
+import { cn } from '../../lib/cn';
 
 /**
  * The colour control already shipped for tags: the five presets, the eyedropper
@@ -35,6 +37,7 @@ export function TagColorControl({
   disabled,
   testId,
   label,
+  compact = false,
 }: {
   color: string | null;
   onChange: (color: string | null) => void;
@@ -42,9 +45,12 @@ export function TagColorControl({
   /** Prefix of the control's data-testids: `tag-row-api` → `tag-row-api-swatch-sky`. */
   testId: string;
   label: string;
+  /** Inside a popover: 24 px swatches, no outer border. */
+  compact?: boolean;
 }) {
   const colorInput = useRef<HTMLInputElement>(null);
   const presets = presetPalette();
+  const size = compact ? 'h-6 w-6' : 'h-8 w-8';
   return (
     <div
       className="flex flex-wrap items-center gap-1"
@@ -60,7 +66,7 @@ export function TagColorControl({
           aria-label={preset.hue}
           aria-pressed={color?.toLowerCase() === preset.color.toLowerCase()}
           data-testid={`${testId}-swatch-${preset.hue}`}
-          className="h-9 w-9 rounded-sm border border-border"
+          className={cn(size, 'rounded-key border border-border')}
           style={{ backgroundColor: preset.color }}
           onClick={() => onChange(preset.color)}
         />
@@ -72,10 +78,13 @@ export function TagColorControl({
         disabled={disabled}
         aria-label={t('board.tags.customColor')}
         data-testid={`${testId}-pipette`}
-        className="flex h-9 w-9 items-center justify-center rounded-sm border border-border text-ink-muted transition-colors duration-[var(--dur-fast)] hover:bg-surface hover:text-ink"
+        className={cn(
+          size,
+          'flex items-center justify-center rounded-key border border-border text-ink-muted transition-colors duration-[var(--dur-fast)] hover:bg-surface hover:text-ink',
+        )}
         onClick={() => colorInput.current?.click()}
       >
-        <Pipette aria-hidden size={16} strokeWidth={1.5} />
+        <Pipette aria-hidden size={compact ? 14 : 16} strokeWidth={1.5} />
       </button>
       <input
         ref={colorInput}
@@ -98,6 +107,68 @@ export function TagColorControl({
         {t('board.tags.none')}
       </button>
     </div>
+  );
+}
+
+/**
+ * One colour control per row, not seven.
+ *
+ * The inline palette made every row two lines of saturated squares, which is a
+ * settings dialog shouting the one thing it should whisper: colour belongs to
+ * the chip. The trigger is the tag's own swatch; the palette lives behind it.
+ */
+function TagColorButton({
+  color,
+  onChange,
+  disabled,
+  testId,
+  label,
+}: {
+  color: string | null;
+  onChange: (color: string | null) => void;
+  disabled?: boolean;
+  testId: string;
+  label: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button
+        ref={anchor}
+        type="button"
+        disabled={disabled}
+        aria-label={label}
+        aria-expanded={open}
+        data-testid={`${testId}-trigger`}
+        className={cn(
+          'flex h-8 w-8 items-center justify-center rounded-sm border border-border transition-colors duration-[var(--dur-fast)] hover:border-border-strong',
+          color === null && 'bg-surface',
+        )}
+        style={color === null ? undefined : { backgroundColor: color }}
+        onClick={() => setOpen((value) => !value)}
+      >
+        {color === null ? (
+          <span aria-hidden className="text-mono-sm text-ink-subtle">
+            —
+          </span>
+        ) : null}
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} anchor={anchor} align="end">
+        <div className="flex flex-col gap-2 p-2" data-testid={`${testId}-panel`}>
+          <TagColorControl
+            color={color}
+            onChange={(next) => {
+              onChange(next);
+              setOpen(false);
+            }}
+            testId={testId}
+            label={label}
+            compact
+          />
+        </div>
+      </Popover>
+    </>
   );
 }
 
@@ -188,7 +259,7 @@ export function TagSettings({ boardId }: { boardId: string }) {
             }}
             className="w-40 font-mono text-mono-sm"
           />
-          <TagColorControl
+          <TagColorButton
             color={newColor}
             onChange={setNewColor}
             disabled={create.isPending}
@@ -311,7 +382,7 @@ function TagSettingsRow({ boardId, tag }: { boardId: string; tag: BoardTag }) {
           }}
           className="w-40 font-mono text-mono-sm"
         />
-        <TagColorControl
+        <TagColorButton
           color={tag.color}
           onChange={(color) => recolor.mutate(color)}
           disabled={busy}

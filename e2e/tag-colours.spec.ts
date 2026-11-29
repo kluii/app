@@ -70,6 +70,8 @@ test('a tag coloured, renamed and deleted in the board panel reaches every card'
   const violet = await page.evaluate(() =>
     getComputedStyle(document.documentElement).getPropertyValue('--tag-violet').trim(),
   );
+  // The palette lives behind the row's swatch: one control per tag, not seven.
+  await panel.getByTestId('tag-row-design-trigger').click();
   await panel.getByTestId('tag-row-design-swatch-violet').click();
   await expect(panel.getByTestId('tag-row-design').locator('.tag-chip')).toHaveAttribute(
     'style',
@@ -129,6 +131,7 @@ test('a tag created in the board panel is offered in the card editor, with its c
     getComputedStyle(document.documentElement).getPropertyValue('--tag-amber').trim(),
   );
   await panel.getByTestId('tag-create-input').fill('urgent');
+  await panel.getByTestId('tag-create-trigger').click();
   await panel.getByTestId('tag-create-swatch-amber').click();
   await panel.getByRole('button', { name: 'Create' }).click();
   await expect(panel.getByTestId('tag-row-urgent')).toBeVisible();
