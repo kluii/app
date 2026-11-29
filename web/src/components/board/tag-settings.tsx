@@ -117,7 +117,7 @@ export function TagColorControl({
  * settings dialog shouting the one thing it should whisper: colour belongs to
  * the chip. The trigger is the tag's own swatch; the palette lives behind it.
  */
-function TagColorButton({
+export function TagColorButton({
   color,
   onChange,
   disabled,

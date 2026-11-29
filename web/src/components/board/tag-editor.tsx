@@ -20,9 +20,10 @@ import type { Tag } from '../../api/types';
 import { t } from '../../i18n';
 import { normalizeTag } from '../../lib/tag-palette';
 import { queryKeys } from '../../lib/query-client';
+import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { TagChip } from './tag-chip';
-import { TagColorControl } from './tag-settings';
+import { TagColorButton } from './tag-settings';
 
 /** A tag on the card's draft: the board tag's name, nothing else. */
 export type TagDraft = { name: string };
@@ -154,15 +155,26 @@ export function TagEditor({
             }}
             className="w-40 font-mono text-mono-sm"
           />
-          <TagColorControl
+          <TagColorButton
             color={newColor}
             onChange={setNewColor}
             disabled={busy}
             testId="tag-new"
             label={t('board.tags.color')}
           />
+          <Button
+            variant="secondary"
+            size="sm"
+            data-testid="tag-add-submit"
+            disabled={busy || atCap || normalizeTag(newName) === null}
+            onClick={submitNew}
+          >
+            {t('common.action.create')}
+          </Button>
         </div>
-        <p className="text-body-sm text-ink-subtle">{t('board.tags.newHint')}</p>
+        {normalizeTag(newName) === null ? null : (
+          <p className="text-body-sm text-ink-subtle">{t('board.tags.newHint')}</p>
+        )}
         {error ? (
           <p role="alert" className="text-body-sm text-danger">
             {error}
