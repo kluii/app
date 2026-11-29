@@ -513,6 +513,24 @@
   /* Ten frames stacked in one cell; each is visible for one step of the cycle.
      The two numbers are the frame and the cycle, so the delays are arithmetic
      rather than ten more durations the motion scale does not own. */
+
+  /* The card panel is the one wide dialog (DESIGN.md §7). */
+  /* A hue swatch wears the same tint and line as the chip it will colour. */
+  .tag-swatch {
+    --tag-bg: color-mix(in srgb, var(--tag) var(--tag-tint), var(--card));
+    --tag-line: color-mix(in srgb, var(--tag) 45%, var(--border));
+    background-color: var(--tag-bg);
+    border: 1px solid var(--tag-line);
+  }
+
+  .tag-swatch::before {
+    content: "";
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background-color: var(--tag);
+  }
+
   .spinner {
     --spinner-step: 80ms;
     --spinner-cycle: 800ms;
@@ -683,5 +701,16 @@
     --ink-muted: #1f2937;
     --ink-subtle: #374151;
     --border: #d1d5db;
+  }
+}
+
+/* The panel on paper: no scrim, no popover, no control that does nothing there. */
+@media print {
+  dialog.dialog-panel::backdrop {
+    display: none;
+  }
+
+  [popover] {
+    display: none !important;
   }
 }

@@ -20,11 +20,13 @@ test('a card panel carries no comment thread', async ({ page, request }) => {
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
 
-  // No thread, no heading, no composer — and therefore no input to focus
-  // (K2-07), which the read view promises on its own.
+  // No thread, no heading, no composer. The panel keeps its field editors
+  // mounted (a popover's content exists before it opens), so the guard is on
+  // the comment affordances, not on every input in the dialog.
   await expect(dialog.getByTestId('card-thread')).toHaveCount(0);
   await expect(dialog.getByRole('heading', { name: 'Comments' })).toHaveCount(0);
-  await expect(dialog.locator('input, textarea')).toHaveCount(0);
+  await expect(dialog.getByLabel(/comment/iu)).toHaveCount(0);
+  await expect(dialog.getByRole('button', { name: /comment/iu })).toHaveCount(0);
 
   // The endpoint still answers: the panel is empty because the client does not
   // ask, not because the comments are gone from the server.

@@ -113,14 +113,14 @@ test('the card dialog is centred in the viewport and 640 wide', async ({ page, r
     'dialog-wide',
   );
 
-  // Every other dialog stays at 560 and carries no `dialog-wide`.
+  // Creating is the same panel, so it is the same width: one surface, one size.
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
   await page.getByTestId(`column-${toDo.id}`).getByRole('button', { name: 'Add card' }).click();
   const create = page.getByRole('dialog');
   await expect(create).toBeVisible();
-  expect((await box(create)).width, 'the create dialog stays at 560').toBe(560);
-  expect(await create.getAttribute('class'), 'no wide class on the create dialog').not.toContain(
+  expect((await box(create)).width, 'the create dialog is the same 640 panel').toBe(640);
+  expect(await create.getAttribute('class'), 'the create dialog is the wide panel').toContain(
     'dialog-wide',
   );
 });

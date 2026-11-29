@@ -123,7 +123,26 @@
 @media (pointer: coarse) {
   .board-column button,
   .board-rail button,
-  .board-bar button {
+  .board-bar button,
+  dialog.dialog-panel button:not([data-compact]),
+  dialog.dialog-panel [role="option"],
+  [popover] button:not([data-compact]),
+  [popover] [role="option"] {
     min-height: 40px;
+  }
+
+  /* A 20 px chip keeps its height; its hit area grows under the finger instead. */
+  dialog.dialog-panel [data-compact] {
+    position: relative;
+  }
+
+  dialog.dialog-panel [data-compact]::after {
+    content: "";
+    position: absolute;
+    inset: -12px;
+  }
+
+  .tag-reveal {
+    opacity: 1;
   }
 }

@@ -28,9 +28,7 @@ import {
   pruneFilters,
   type Filters,
 } from './board-filters';
-import { CardCreateModal } from './card-create-modal';
-import { CardDisplayModal, cardFromState } from './card-display-modal';
-import { CardEditorModal } from './card-editor-modal';
+import { CardPanel, cardFromState } from './card-panel';
 import { CardRow } from './card-row';
 import { MembersDialog } from './members-dialog';
 import { ShareDialog } from './share-dialog';
@@ -42,10 +40,7 @@ import { useKeyboardDrag } from './use-keyboard-drag';
 import { useToggleDone } from './use-toggle-done';
 
 type Composer =
-  | { kind: 'closed' }
-  | { kind: 'create'; columnId: string }
-  | { kind: 'read'; cardId: string }
-  | { kind: 'edit'; cardId: string };
+  { kind: 'closed' } | { kind: 'create'; columnId: string } | { kind: 'open'; cardId: string };
 
 /**
  * Board > column > card, nothing else (DESIGN.md §5). Columns size to their
@@ -207,10 +202,7 @@ export function BoardView({ boardId }: { boardId: string }) {
     describeColumn: (column) => column.name,
   });
 
-  const composerCard =
-    composer.kind === 'read' || composer.kind === 'edit'
-      ? cardFromState(state.data, composer.cardId)
-      : null;
+  const composerCard = composer.kind === 'open' ? cardFromState(state.data, composer.cardId) : null;
   const createColumn =
     composer.kind === 'create'
       ? (state.data?.columns.find((column) => column.id === composer.columnId) ?? null)
@@ -243,7 +235,7 @@ export function BoardView({ boardId }: { boardId: string }) {
       filters={effectiveFilters}
       onFiltersChange={setFilters}
       boardTagNames={tagNames}
-      onOpenCard={(card) => setComposer({ kind: 'read', cardId: card.id })}
+      onOpenCard={(card) => setComposer({ kind: 'open', cardId: card.id })}
       onAddCard={(columnId) => setComposer({ kind: 'create', columnId })}
       onOpenActivity={() => setActivityOpen(true)}
       onOpenData={() => setDataOpen(true)}
@@ -264,31 +256,20 @@ export function BoardView({ boardId }: { boardId: string }) {
       announcement={announcement}
     >
       {composerCard ? (
-        composer.kind === 'read' ? (
-          <CardDisplayModal
-            boardId={boardId}
-            card={composerCard}
-            caller={state.data.caller}
-            onEdit={() => setComposer({ kind: 'edit', cardId: composerCard.id })}
-            onClose={() => setComposer({ kind: 'closed' })}
-          />
-        ) : (
-          <CardEditorModal
-            boardId={boardId}
-            card={composerCard}
-            members={state.data.members}
-            boardTags={boardTags.data?.items ?? []}
-            onSaved={() => setComposer({ kind: 'read', cardId: composerCard.id })}
-            onClose={() => setComposer({ kind: 'read', cardId: composerCard.id })}
-          />
-        )
+        <CardPanel
+          mode="read"
+          boardId={boardId}
+          boardState={state.data}
+          card={composerCard}
+          onClose={() => setComposer({ kind: 'closed' })}
+        />
       ) : null}
       {createColumn ? (
-        <CardCreateModal
+        <CardPanel
+          mode="create"
           boardId={boardId}
-          column={createColumn}
           boardState={state.data}
-          boardTags={boardTags.data?.items ?? []}
+          column={createColumn}
           onClose={() => setComposer({ kind: 'closed' })}
         />
       ) : null}
@@ -327,7 +308,7 @@ export function BoardView({ boardId }: { boardId: string }) {
         onClose={() => setActivityOpen(false)}
         onOpenCard={(cardId) => {
           setActivityOpen(false);
-          setComposer({ kind: 'read', cardId });
+          setComposer({ kind: 'open', cardId });
         }}
       />
     </BoardFrame>

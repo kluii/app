@@ -29,8 +29,8 @@ export function useToggleDone(boardId: string) {
     mutationFn: (input: { cardId: string; done: boolean }) =>
       api.updateCard(input.cardId, { done: input.done }),
     onMutate: async (input) => {
-      await queryClient.cancelQueries({ queryKey: key });
       patchOne(input.cardId, input.done);
+      await queryClient.cancelQueries({ queryKey: key });
     },
     onError: (_error, input) => {
       patchOne(input.cardId, !input.done);

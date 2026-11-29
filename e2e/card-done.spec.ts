@@ -27,7 +27,8 @@ test('the read view ticks a card done, and the mark survives a reload', async ({
   await expect(page.getByTestId(`card-reopen-${card.id}`)).toHaveCount(0);
 
   await page.getByTestId(`card-${card.id}`).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Mark done' }).click();
+  await page.getByRole('dialog').getByRole('checkbox', { name: 'Mark as done' }).click();
+  await expect(page.getByRole('dialog').getByRole('checkbox', { name: 'Reopen' })).toBeChecked();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
 
   // The card stays in its column, struck through, with a reopen control.

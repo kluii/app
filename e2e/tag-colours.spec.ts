@@ -9,19 +9,27 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openBoard, uniqueUsername } from './support';
 
-/** The card editor: open the card, switch to Edit, return the editor dialog. */
-async function openEditor(page: Page, cardId: string) {
+/** The card panel: one dialog, edited in place, closed from its footer. */
+async function openPanel(page: Page, cardId: string) {
   await page.getByTestId(`card-${cardId}`).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Edit' }).click();
-  return page.getByRole('dialog');
+  const panel = page.getByRole('dialog');
+  await expect(panel).toBeVisible();
+  return panel;
 }
 
-/** Save the editor and close the read view that follows. */
-async function saveAndClose(page: Page, title: string) {
-  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click();
-  const read = page.getByRole('dialog');
-  await expect(read.getByRole('heading', { name: title })).toBeVisible();
-  await read.getByRole('button', { name: 'Close' }).click();
+/** Add a tag to the open card through the picker, by name. */
+async function pickTag(page: Page, name: string) {
+  const panel = page.getByRole('dialog');
+  await panel.getByTestId('tag-picker-open').click();
+  const search = page.getByRole('combobox', { name: 'Search tags' });
+  await expect(search).toBeFocused();
+  await search.fill(name);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Escape');
+}
+
+async function closePanel(page: Page) {
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
 
@@ -45,19 +53,18 @@ test('a tag coloured, renamed and deleted in the board panel reaches every card'
   const [alpha, bravo] = cards;
   if (!alpha || !bravo) throw new Error('no cards');
 
-  // Create the tag on card Alpha through the editor: the name becomes a board
-  // tag immediately and lands on the card.
-  let editor = await openEditor(page, alpha.id);
-  await editor.getByTestId('tag-add-input').fill('Design');
-  await editor.getByTestId('tag-add-input').press('Enter');
-  await expect(editor.getByTestId('tag-option-design')).toHaveAttribute('aria-pressed', 'true');
-  await saveAndClose(page, 'Alpha');
+  // Create the tag on card Alpha from the picker: naming a tag the board does
+  // not have creates it on the board and attaches it, in one gesture.
+  await openPanel(page, alpha.id);
+  await pickTag(page, 'design');
+  await expect(page.getByTestId('card-tag-design')).toBeVisible();
+  await closePanel(page);
 
   // Card Bravo picks the same tag from the board's vocabulary, one click.
-  editor = await openEditor(page, bravo.id);
-  await editor.getByTestId('tag-option-design').click();
-  await expect(editor.getByTestId('tag-option-design')).toHaveAttribute('aria-pressed', 'true');
-  await saveAndClose(page, 'Bravo');
+  await openPanel(page, bravo.id);
+  await pickTag(page, 'design');
+  await expect(page.getByTestId('card-tag-design')).toBeVisible();
+  await closePanel(page);
 
   // Both cards carry the neutral chip now.
   const board = page.getByTestId('board-scroll');
@@ -140,13 +147,12 @@ test('a tag created in the board panel is offered in the card editor, with its c
     new RegExp(`--tag:\\s*${amber}`, 'i'),
   );
 
-  // The card editor lists it in its picker; picking it is one click and the
-  // card's chip carries the board colour after the save.
+  // The card panel lists it in its picker; picking it is one click and the
+  // card's chip carries the board colour at once.
   await page.goto(`/boards/${boardId}`, { waitUntil: 'domcontentloaded' });
-  const editor = await openEditor(page, alpha.id);
-  await editor.getByTestId('tag-option-urgent').click();
-  await expect(editor.getByTestId('tag-option-urgent')).toHaveAttribute('aria-pressed', 'true');
-  await saveAndClose(page, 'Alpha');
+  await openPanel(page, alpha.id);
+  await pickTag(page, 'urgent');
+  await closePanel(page);
   const chip = page.locator('.tag-chip', { hasText: 'urgent' }).first();
   await expect(chip).toBeVisible();
   expect((await chip.getAttribute('style')) ?? '').toMatch(new RegExp(`--tag:\\s*${amber}`, 'i'));

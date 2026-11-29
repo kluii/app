@@ -160,6 +160,7 @@ inputs. `9999px` only for the avatar. Nested radii add up, and 4 is the floor.
 Every component is a copy-in under `web/src/components/ui/`, restyled once to these tokens; a variant is added in the component,
 never at a call site.
 
+
 - **Button.** 8 px radius, `label` type, 28 / 32 / 36 high, press is `translateY(1px)`. `primary` is the ink fill, one per region;
   `secondary` is the landing's ghost (transparent, 1 px `--border-strong`, hover `--surface-2`); `ghost` has no border; `danger`
   only inside a destructive confirm. Disabled is 40 % opacity; `loading` also sets `aria-busy`.
@@ -170,11 +171,12 @@ never at a call site.
   control is `Undo2`, not a second check.
 - **Column.** `--column`, 1 px `--border`, 8 px radius, 288 wide, padding 8, cards stacked at 8, a `label` header with a mono
   count, a ghost `Add card` footer at 4 px radius.
-- **Tag chip.** 20 high, 4 px radius, `mono-sm`: `--surface-2` + `--border` when neutral, `--tag-bg` + `--tag-line` + a 2 px bar
+- **Tag chip.** 20 high, 4 px radius, `mono-sm`: a 1 px `--border` with no fill when neutral, so it reads on a card and on the raised panel alike, `--tag-bg` + `--tag-line` + a 2 px bar
   when coloured (§2.3).
 - **Dialog.** A native `<dialog>` — focus trap, `Esc`, inert background, restoration come from the platform. `--surface-raised`,
-  1 px `--border-strong`, 8 px radius, 640 for a card and 560 otherwise, padding 24, `--scrim` behind, **centred** (Tailwind's
+  1 px `--border-strong`, 8 px radius, 640 for the card panel (read, edit and create in one) and 560 otherwise, padding 24, `--scrim` behind, **centred** (Tailwind's
   preflight zeroes the UA's `margin: auto`, so the rule puts it back). Fade + 8 px rise, 180 ms.
+- **Card panel.** One dialog for reading, editing in place and creating: blocks in a fixed order (title, tags, description, due date and assignee, one-line meta), fields that become inputs on click, `Close` as the only right-hand action when reading. Its tag row is chips plus a dashed `+ Tag` chip that opens the picker popover; `Calendar` and `Listbox` (`web/src/components/ui/`) replace the native date and select.
 - **Menu.** The platform popover API — light dismiss, `Esc`, top layer — **anchored to its trigger**: a top-layer panel is laid
   out against the viewport, so it is positioned from the trigger's rect on open (`web/src/components/ui/popover.tsx`).
   `--surface-raised`, 8 px, padding 4, items 32 high at 4 px radius, destructive items in `--danger`.
