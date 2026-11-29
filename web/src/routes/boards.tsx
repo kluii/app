@@ -7,6 +7,7 @@ import { api, ApiError } from '../api/client';
 import type { Board, BoardIcon } from '../api/types';
 import { BoardTile } from '../components/boards/board-tile';
 import { BOARD_ICONS, BoardIconGlyph } from '../components/boards/board-icon';
+import { TagSettings } from '../components/board/tag-settings';
 import { Button } from '../components/ui/button';
 import { Dialog } from '../components/ui/dialog';
 import { EmptySlot } from '../components/ui/empty-slot';
@@ -392,6 +393,10 @@ function EditBoardDialog({ board, onClose }: { board: Board; onClose: () => void
             </button>
           </div>
         </div>
+        {/* Tags are board settings too: this dialog is where they are renamed,
+            recoloured and deleted, so the panel lives here and not in a second
+            dialog of its own. */}
+        <TagSettings boardId={board.id} />
       </div>
     </Dialog>
   );
