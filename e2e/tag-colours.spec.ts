@@ -199,3 +199,39 @@ test('the None swatch on the create row makes a neutral chip, not a preset', asy
   };
   expect(listed.items.find((tag) => tag.name === 'plain')?.color).toBeNull();
 });
+
+test('the create row previews the colour it will use, and keeps it while typing', async ({
+  page,
+  request,
+}) => {
+  const { boardId } = await openBoard(page, request, uniqueUsername('tagspreview'), ['Alpha']);
+  const panel = await openTagPanel(page, boardId);
+  const trigger = panel.getByTestId('tag-create-trigger');
+
+  // The swatch shows the preset the create will use — one draw, held. The
+  // browser reports the inline colour as `rgb(...)`, so the comparison is made
+  // in that space rather than against the hex the API stores.
+  const painted = async (): Promise<string> =>
+    ((await trigger.getAttribute('style')) ?? '').match(/rgb\(\d+, \d+, \d+\)/)?.[0] ?? '';
+  const asRgb = (hex: string): string =>
+    `rgb(${Number.parseInt(hex.slice(1, 3), 16)}, ${Number.parseInt(hex.slice(3, 5), 16)}, ${Number.parseInt(hex.slice(5, 7), 16)})`;
+
+  const initial = await painted();
+  expect(initial).toMatch(/^rgb\(/);
+
+  await panel.getByTestId('tag-create-input').fill('previewed');
+  expect(await painted()).toBe(initial);
+  await panel.getByTestId('tag-create-input').fill('previewed-tag');
+  expect(await painted()).toBe(initial);
+
+  await panel.getByTestId('tag-create-submit').click();
+  await expect(panel.getByTestId('tag-row-previewed-tag')).toBeVisible();
+
+  // What was previewed is what the server stored.
+  const listed = (await (await request.get(`/api/v1/boards/${boardId}/tags`)).json()) as {
+    items: { name: string; color: string | null }[];
+  };
+  const stored = listed.items.find((tag) => tag.name === 'previewed-tag')?.color;
+  if (stored === null || stored === undefined) throw new Error('the tag came back uncoloured');
+  expect(asRgb(stored)).toBe(initial);
+});

@@ -11,7 +11,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Pipette, Trash2 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { api, ApiError } from '../../api/client';
 import { failureMessage } from '../../lib/api-error';
 import type { BoardTag } from '../../api/types';
@@ -196,17 +196,24 @@ export function TagSettings({ boardId }: { boardId: string }) {
   // Collapsing them into one state made the neutral chip unreachable here.
   const [newColor, setNewColor] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const items = tags.data?.items ?? [];
+
+  /**
+   * The colour a tag will get if nobody picks one. It is drawn ONCE per
+   * vocabulary (memoised on `items`) and read by both the swatch and the
+   * mutation: calling the random picker in both places made the preview flicker
+   * per keystroke and the created tag a different colour from the previewed one.
+   */
+  const suggestion = useMemo(() => nextTagColor(items), [items]);
 
   const create = useMutation({
-    // No colour chosen means the board's least-used preset, picked here: the
-    // palette is the document's, so the client is the only place that can read it.
-    mutationFn: (input: { name: string; color: string | null | undefined }) => {
-      const color = input.color === undefined ? nextTagColor(items) : input.color;
-      return api.createTag(
+    // The colour arrives decided: `null` is the neutral chip, a hex is a choice
+    // (the reader's, or the board's least-used preset shown in the swatch).
+    mutationFn: (input: { name: string; color: string | null }) =>
+      api.createTag(
         boardId,
-        color === null ? { name: input.name } : { name: input.name, color },
-      );
-    },
+        input.color === null ? { name: input.name } : { name: input.name, color: input.color },
+      ),
     onSuccess: async () => {
       setNewName('');
       setNewColor(undefined);
@@ -219,10 +226,8 @@ export function TagSettings({ boardId }: { boardId: string }) {
   const submit = (): void => {
     const name = normalizeTag(newName);
     if (name === null || create.isPending) return;
-    create.mutate({ name, color: newColor });
+    create.mutate({ name, color: newColor === undefined ? suggestion : newColor });
   };
-
-  const items = tags.data?.items ?? [];
 
   return (
     <section
@@ -272,8 +277,9 @@ export function TagSettings({ boardId }: { boardId: string }) {
           />
           <TagColorButton
             // The trigger previews the colour the create will actually use, so
-            // "no choice yet" shows the preset rather than an empty swatch.
-            color={newColor === undefined ? nextTagColor(items) : newColor}
+            // "no choice yet" shows the preset rather than an empty swatch — the
+            // same value `submit` sends.
+            color={newColor === undefined ? suggestion : newColor}
             onChange={setNewColor}
             disabled={create.isPending}
             testId="tag-create"
