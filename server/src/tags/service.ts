@@ -17,6 +17,7 @@ import { recordEvent, type Tx } from '../lib/events.js';
 import { commitEvent, type Hub } from '../realtime/events.js';
 import type { TagDto } from '../contracts/dto.js';
 import type { BoardTagDto, CreateTagInput, PatchTagInput } from '../contracts/tags.js';
+import { pickTagColor } from '../lib/tag-colors.js';
 import { assertAllowed, loadBoardFor } from '../boards/service.js';
 
 type TagWrite = { db: Db; actor: Actor; hub?: Hub };
@@ -63,9 +64,11 @@ export async function createBoardTag(
   });
   if (existing) return { tag: toTagDto(existing), created: false };
 
+  const color = input.color === undefined ? await pickTagColor(db, boardId) : input.color;
+
   const tag = await db.$transaction(async (tx) => {
     const created = await tx.tag.create({
-      data: { id: newId('tag'), board_id: boardId, name: input.name, color: input.color ?? null },
+      data: { id: newId('tag'), board_id: boardId, name: input.name, color },
     });
     await recordEvent(tx, {
       boardId,

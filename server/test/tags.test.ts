@@ -194,6 +194,62 @@ describe('board tags', () => {
     expect(tags[0]?.color).toBe('#AA0000');
   });
 
+  it('gives a new tag a colour from the presets when the caller names none', async () => {
+    const c = harness.client();
+    const { board } = await boardWithColumn(c);
+    const presets = ['#38bdf8', '#4ade80', '#fbbf24', '#f472b6', '#a78bfa'];
+
+    const response = await c.request('POST', `/api/v1/boards/${board.id}/tags`, { name: 'Design' });
+    expect(response.statusCode, response.body).toBe(201);
+    const created = response.json() as Tag;
+    expect(presets).toContain(created.color);
+  });
+
+  it('spreads the colours over five tags created without one', async () => {
+    // Least-used first: five creations must not land on the same preset twice
+    // while the four others sit unused.
+    const c = harness.client();
+    const { board } = await boardWithColumn(c);
+    const colors: (string | null)[] = [];
+    for (const name of ['alpha', 'bravo', 'charlie', 'delta', 'echo']) {
+      const response = await c.request('POST', `/api/v1/boards/${board.id}/tags`, { name });
+      colors.push((response.json() as Tag).color);
+    }
+    expect(new Set(colors).size).toBe(5);
+  });
+
+  it('keeps an explicit colour, and an explicit null, on creation', async () => {
+    const c = harness.client();
+    const { board } = await boardWithColumn(c);
+    const named = await c.request('POST', `/api/v1/boards/${board.id}/tags`, {
+      name: 'named',
+      color: '#112233',
+    });
+    expect((named.json() as Tag).color).toBe('#112233');
+    const neutral = await c.request('POST', `/api/v1/boards/${board.id}/tags`, {
+      name: 'neutral',
+      color: null,
+    });
+    expect((neutral.json() as Tag).color).toBeNull();
+  });
+
+  it('colours a tag created by a card write, and the next one differently', async () => {
+    const c = harness.client();
+    const { board, column } = await boardWithColumn(c);
+    const card = await c.request('POST', `/api/v1/boards/${board.id}/cards`, {
+      column: column.id,
+      title: 'Two new words',
+      tags: ['painted', 'drafted'],
+    });
+    expect(card.statusCode, card.body).toBe(201);
+    const tags = await harness.db.tag.findMany({ where: { board_id: board.id } });
+    expect(tags).toHaveLength(2);
+    for (const tag of tags) {
+      expect(tag.color).toMatch(/^#[0-9A-Fa-f]{6}$/);
+    }
+    expect(tags[0]?.color).not.toBe(tags[1]?.color);
+  });
+
   it('keeps the first colour when a second card names the same tag with another colour', async () => {
     const c = harness.client();
     const { board, column } = await boardWithColumn(c);

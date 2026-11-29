@@ -65,7 +65,10 @@ export function TagEditor({
   };
 
   const create = useMutation({
-    mutationFn: (input: { name: string; color: string | null }) => api.createTag(boardId, input),
+    mutationFn: (input: { name: string; color: string | null }) =>
+      // No colour chosen means no `color` field: the server gives the tag one
+      // of the presets, least-used first, rather than a neutral chip.
+      api.createTag(boardId, input.color === null ? { name: input.name } : input),
     onSuccess: async (tag) => {
       setNewColor(null);
       setError(null);
