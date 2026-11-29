@@ -40,7 +40,7 @@ test('signs up, creates a board with a column and a card, and keeps them across 
   const toDo = page.locator('[data-testid^="column-"]').first();
   await toDo.getByRole('button', { name: 'Add card' }).click();
   await page.getByLabel('Card title').fill('Write the release note');
-  await page.getByRole('button', { name: 'Create card' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Create', exact: true }).click();
 
   await expect(page.getByText('Write the release note')).toBeVisible();
 

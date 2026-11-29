@@ -20,8 +20,8 @@ test('a comment is written from the card, marked when edited, and survives a rel
   await page.getByTestId(`card-${card.id}`).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  // K2-07 still holds: opening the panel does not hand focus to an input.
-  expect(await dialog.locator('input, textarea').count()).toBe(0);
+  // K2-07 still holds: opening the panel does not hand focus to a text field.
+  expect(await dialog.locator('input[type="text"], textarea').count()).toBe(0);
 
   await dialog.getByTestId('comment-open').click();
   await dialog.getByTestId('comment-input').fill('First pass on the importer.');
@@ -33,8 +33,8 @@ test('a comment is written from the card, marked when edited, and survives a rel
   await page.getByTestId(`card-${card.id}`).click();
   await expect(dialog.getByText('First pass on the importer.')).toBeVisible();
 
-  // The footer's "Edit" opens the whole-card editor; the thread's own control
-  // carries a test id so the two never collide.
+  // The thread's own edit control carries a test id: a card field and a comment
+  // are both editable in place, and the two never share a selector.
   await dialog
     .getByTestId(/^comment-edit-/)
     .first()

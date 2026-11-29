@@ -71,7 +71,7 @@ test('the first Tab stop is a skip link, and it moves focus into main', async ({
   await expect(page.locator('#main-content')).toBeFocused();
 });
 
-test('a keyboard-only journey creates a card, opens it and edits the title', async ({
+test('a keyboard-only journey opens a card and edits the title in place', async ({
   page,
   request,
 }) => {
@@ -91,7 +91,7 @@ test('a keyboard-only journey creates a card, opens it and edits the title', asy
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
-  // The read panel opens on Close, not on an input (K2-07).
+  // The panel opens on Close, not in a field (K2-07).
   const firstFocused = await page.evaluate(() => document.activeElement?.textContent ?? '');
   expect(firstFocused).toContain('Close');
 
@@ -100,19 +100,86 @@ test('a keyboard-only journey creates a card, opens it and edits the title', asy
   await expect(dialog).toHaveCount(0);
   await expect(cardButton).toBeFocused();
 
-  // Edit through the keyboard: Enter, Tab to Edit, Enter, type, Ctrl+Enter.
+  // Open it again and walk back to the title with Shift+Tab: every field is a
+  // tab stop, in the order it reads.
   await page.keyboard.press('Enter');
   const reader = page.getByRole('dialog');
-  await expect(reader.getByRole('button', { name: 'Edit' })).toBeVisible();
-  await page.keyboard.press('Tab');
-  await expect(reader.getByRole('button', { name: 'Edit' })).toBeFocused();
+  const titleButton = reader.getByTestId('card-title');
+  for (let step = 0; step < 20; step += 1) {
+    if (await titleButton.evaluate((element) => element === document.activeElement)) break;
+    await page.keyboard.press('Shift+Tab');
+  }
+  await expect(titleButton).toBeFocused();
   await page.keyboard.press('Enter');
-  const editor = page.getByRole('dialog');
-  const title = editor.getByLabel('Title');
+  const title = reader.getByLabel('Card title');
   await title.fill('Renamed by keyboard');
-  await title.press('ControlOrMeta+Enter');
-  await expect(page.getByRole('heading', { name: 'Renamed by keyboard' })).toBeVisible();
+  await title.press('Enter');
+  await expect(reader.getByRole('heading', { name: 'Renamed by keyboard' })).toBeVisible();
+  // Saving the field hands the focus back to it, not to the page.
+  await expect(reader.getByTestId('card-title')).toBeFocused();
+
+  // Ctrl+Enter closes a panel that is being read.
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(reader).toHaveCount(0);
 });
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`axe is clean with the card panel open in each mode, in ${theme}`, async ({
+    page,
+    request,
+  }) => {
+    await page.addInitScript((value) => {
+      window.localStorage.setItem('klui-theme', value);
+    }, theme);
+    const { cards, columns } = await openBoard(page, request, uniqueUsername(`axe-${theme}`), [
+      'Alpha',
+    ]);
+    const card = cards[0];
+    const [toDo] = columns;
+    if (!card || !toDo) throw new Error('no card');
+    await patch(request, `/api/v1/cards/${card.id}`, {
+      description: 'Something worth reading.',
+      tags: [{ name: 'api', color: '#2563EB' }, { name: 'docs' }],
+    });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+
+    const scan = async (mode: string): Promise<void> => {
+      const results = await new AxeBuilder({ page }).analyze();
+      expect(
+        results.violations.map((violation) => `${violation.id}: ${violation.nodes.length}`),
+        mode,
+      ).toEqual([]);
+    };
+
+    // Reading.
+    await page.getByTestId(`card-${card.id}`).click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('heading', { level: 2, name: 'Alpha' })).toBeVisible();
+    await scan('reading');
+
+    // Editing a field in place.
+    await dialog.getByTestId('card-description').click();
+    await expect(dialog.getByLabel('Description')).toBeFocused();
+    await scan('editing the description');
+    await page.keyboard.press('Escape');
+
+    // The tag popover and the calendar are part of the panel.
+    await dialog.getByTestId('tag-picker-open').click();
+    await expect(page.getByRole('combobox', { name: 'Search tags' })).toBeFocused();
+    await scan('the tag popover');
+    await page.keyboard.press('Escape');
+    await dialog.getByTestId('card-due').click();
+    await expect(page.getByRole('grid')).toBeVisible();
+    await scan('the calendar');
+    await page.keyboard.press('Escape');
+    await dialog.getByRole('button', { name: 'Close' }).click();
+
+    // Creating.
+    await page.getByTestId(`column-${toDo.id}`).getByRole('button', { name: 'Add card' }).click();
+    await expect(page.getByRole('dialog').getByLabel('Card title')).toBeFocused();
+    await scan('creating');
+  });
+}
 
 test('reduced motion collapses every animation to a static frame', async ({ page, request }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
