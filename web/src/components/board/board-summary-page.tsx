@@ -137,7 +137,7 @@ export function BoardSummaryPage({ boardId }: { boardId: string }) {
       {data.rhythm === '' ? null : (
         <section className="mt-6">
           <h2 className="text-h2 text-ink">{t('board.summary.rhythm')}</h2>
-          <p className="mt-2 font-mono text-mono-lg text-ink-subtle" aria-hidden="true">
+          <p className="mt-2 font-mono text-mono text-ink-subtle" aria-hidden="true">
             {data.rhythm}
           </p>
         </section>
