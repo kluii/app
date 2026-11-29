@@ -67,7 +67,7 @@ Status legend: **locked** (decided, implement as written) · **open** (needs a h
 
 | ID | Decision | Why | ADR |
 |---|---|---|---|
-| D-32 | **21 MCP tools**, named and argument-named exactly as in `docs/mcp.md`. Renaming is a breaking change with a deprecation window. | Agent clients cache tool schemas; a renamed argument silently breaks every configured client. | ADR-0016 |
+| D-32 | **25 MCP tools**, named and argument-named exactly as in `docs/mcp.md`. Renaming is a breaking change with a deprecation window. | Agent clients cache tool schemas; a renamed argument silently breaks every configured client. | ADR-0016 |
 | D-33 | **Agent keys are `kb_` + 32 base62, stored `sha256`, shown once, scoped to one board or to the user's own boards, with an expiry (default 90 days).** | A key is a credential, not an identifier. | ADR-0016 |
 | D-34 | **A board-scoped key can never exceed its scope, even when its owner is an instance admin.** | Scope is a hard boundary; privilege must not leak through the owner. | ADR-0016 |
 | D-35 | **Every MCP tool has a REST equivalent and vice versa.** The parity table is a test. | Two surfaces that drift mean an agent can do something a human's UI cannot, or the reverse. | ADR-0016 |

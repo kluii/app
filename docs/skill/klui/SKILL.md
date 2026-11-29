@@ -33,6 +33,10 @@ its own credential, and a revoked key stops on the next call.
 - `set_card_done` is the done tick. It writes `card.completed` or
   `card.reopened`, which is what the activity feed and the close-out read.
 - `update_card` and `set_card_done` return the card. Do not re-read to confirm.
+- Tags belong to the board, not to a card: `list_tags` reads them with a card
+  count, `create_tag` adds one, and `update_tag` renames or recolours it once for
+  every card that carries it. A `color` passed with a card's `tags` is honoured
+  only when that name creates the tag — it never repaints an existing one.
 
 ## Finishing
 
@@ -52,6 +56,6 @@ can read. `-32004` carries `retry_after_s`.
 
 ## What you cannot do, and should say so
 
-You cannot close a project, invite a member, move ownership, moderate a queue,
-mint a share link or repaint a board's tag defaults. Those are human acts on the
-same board. Say what you did, and what needs a person.
+You cannot close a project, invite a member, move ownership, moderate a queue or
+mint a share link. Those are human acts on the same board. Say what you did, and
+what needs a person.
