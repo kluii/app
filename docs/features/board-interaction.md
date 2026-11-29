@@ -54,13 +54,16 @@ Engine: `@atlaskit/pragmatic-drag-and-drop`. No other drag library in the tree.
 
 ## 2. Cards
 
-- Create: one modal, title focused, `Cmd/Ctrl+Enter` saves, `Esc` cancels, column preselected from the `+` affordance.
-- Read: opening a card shows content first — title, description, tags, assignee, due date, comments, done tick. No inputs. One explicit "Edit" enters the editor.
-- Edit: form with Save/Cancel. Unsaved changes prompt on close. `expected_updated_at` is sent; a `409` shows "This card changed while you were editing" with Reload and "Overwrite" (explicit, logged).
-- Done: a checkbox-like tick on the card and in the read modal. It renders **only when done** (no empty checkbox on every card). Toggling is optimistic, one request, no reload. On a read-only board it is a static mark.
-- Move: drag, or the card menu ("Move to…" with a column list) for keyboard and touch users.
+- One panel, three modes (`web/src/components/board/card-panel.tsx`): clicking a card opens it to read and edit in place; clicking `+` in a column opens the same panel in `create` mode, with the column named once under the title (`In {column}`) and the title focused.
+- Block order is identical across reading, editing and creating: title (`h2`), tags, description, due date and assignee, then one-line metadata (`Created …`).
+- Reading and in-place editing: opening a card lands on `Close` with no active text input. Clicking the title, description, tags, due date or assignee edits that field in place; `Enter` (title) or blur commits a partial `PATCH /api/v1/cards/:id` with `expected_updated_at`. `Esc` reverts the active field without closing the panel; a second `Esc` closes the panel. `Cmd/Ctrl+Enter` closes from reading or submits when creating.
+- Conflicts (`409`): the field reverts to the server value and an inline `--danger` alert inside the panel offers `Reload` and `Overwrite` (explicit, logged).
+- Tags: chips at the top with a hover/focus remove cross; `+ Tag` opens a searchable popover (`tag-picker.tsx`) to toggle board tags, create a new tag (receiving the least-used of five preset hues), or open the quiet per-tag colour swatch view. Max 8 tags per card.
+- Due date and assignee: house popovers anchored to their buttons (`Calendar` month grid and searchable member `Listbox` with `Nobody` first), no native `<input type="date">` or `<select>`.
+- Done: a checkbox in the card panel footer (`Mark as done` / `Reopen`) and a tick on the card row that renders **only when done** (no empty checkbox on every card). Toggling is optimistic, one request, no reload. On a read-only board it is a static mark.
+- Move: drag, or the card menu ("Move to…") for keyboard and touch users.
 - Delete: in the card menu, then a confirm dialog that names the card. Deletes are in the event log with the title, so an accidental delete is visible in activity.
-- Assignment: members by username, plus a free-text display name for v1-imported cards. The UI distinguishes them: a member renders as a username chip, a label as plain muted text.
+- Assignment: members by username (`@username`), plus a free-text display name (`assignee_label`) for v1-imported cards.
 
 ## 3. Columns
 

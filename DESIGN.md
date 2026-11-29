@@ -139,10 +139,10 @@ Every component is a copy-in under `web/src/components/ui/`, restyled once to th
 - **Column.** `--column`, 8 px radius, 288 wide, padding 8, cards stacked at 8 px, a `label` header.
 - **Chip and tag chip.** Pill, 20 high, `mono-sm`, `--surface-2` with `--border`; an active filter chip is the ink fill, a coloured tag adds `--tag-bg`, `--tag-line` and a bar (§2.3).
 - **Dialog.** A native `<dialog>` — focus trap, `Esc`, inert background, restoration come from the platform. `--surface`, 8 px, 560
-  wide (640 for a card), 20 padding, `--scrim` behind, primary action last.
-- **Menu.** The platform popover API — light dismiss, `Esc`, top layer — **anchored to its trigger**: a top-layer panel is laid
-  out against the viewport, so it is positioned from the trigger's rect on open (`web/src/components/ui/popover.tsx`). `--surface`,
-  8 px, `--border`, destructive items in `--danger`.
+  wide (640 via `.dialog-panel--wide` for the unified card panel), 20 padding, `--scrim` behind, primary action last (or secondary `Close` with left-aligned done toggle when reading a card in place).
+- **Menu, popover, calendar & listbox.** The platform popover API — light dismiss, `Esc`, top layer — **anchored to its trigger**: a top-layer panel is laid
+  out against the viewport, so it is positioned from the trigger's rect on open (`web/src/components/ui/popover.tsx`) and enters with `.popover-rise` (`--dur-base`, `--ease`, 6 px rise). `--surface`,
+  8 px, `--border` (or `--border-strong` for field pickers), destructive items in `--danger`. `Calendar` (`calendar.tsx`) and `Listbox` (`listbox.tsx`) live in `web/src/components/ui/` on the same tokens, replacing native `<input type="date">` and `<select>` inside the card panel.
 - **Toast and empty state.** Toast bottom-left on `--surface`, one at a time, one action at most. An empty state is one `h3` and one
   `body-sm` explanation, at most one action, no illustration.
 
