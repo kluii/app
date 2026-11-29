@@ -138,7 +138,7 @@ export function CardRow({
         {card.tags.length > 0 ? (
           <span className="flex flex-wrap gap-1">
             {card.tags.map((tag) => (
-              <TagChip key={tag.name} tag={tag} />
+              <TagChip key={tag.id} tag={tag} />
             ))}
           </span>
         ) : null}

@@ -2,7 +2,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { api, ApiError } from '../../api/client';
-import type { Card, Member } from '../../api/types';
+import type { Card, Member, Tag } from '../../api/types';
 import { t } from '../../i18n';
 import { queryKeys } from '../../lib/query-client';
 import { atUsername } from '../../lib/username';
@@ -35,8 +35,8 @@ export function CardEditorModal({
   boardId: string;
   card: Card;
   members: Member[];
-  /** Every tag name the board already uses, for the editor's datalist. */
-  boardTags: string[];
+  /** The board's tags, from the tags query: the editor's picker lists them. */
+  boardTags: Tag[];
   onClose: () => void;
   onSaved: () => void;
 }) {
@@ -69,10 +69,14 @@ export function CardEditorModal({
 
   const dueChanged = due !== cardDue(card);
   const assigneeChanged = assignee !== (card.assignee?.id ?? '');
+  // Tags compare as names, in any order: the board owns them, the card only picks.
+  const tagsChanged =
+    JSON.stringify([...card.tags.map((tag) => tag.name)].sort()) !==
+    JSON.stringify([...tags.map((tag) => tag.name)].sort());
   const saved =
     card.title === title.trim() &&
     (card.description ?? '') === description &&
-    JSON.stringify(card.tags) === JSON.stringify(draftToTags(tags)) &&
+    !tagsChanged &&
     !dueChanged &&
     !assigneeChanged;
   const dirty = !saved;
@@ -82,6 +86,7 @@ export function CardEditorModal({
       api.updateCard(card.id, {
         title: title.trim(),
         description: description.trim() === '' ? null : description,
+        // Names only: the server resolves them against the board's tag rows.
         tags: draftToTags(tags),
         // Only what moved: re-sending an untouched day would file an edit the
         // reader never made, and would overwrite a legacy label with nothing.
@@ -90,20 +95,9 @@ export function CardEditorModal({
         ...(overwrite ? {} : { expected_updated_at: card.updated_at }),
       }),
     onSuccess: async () => {
-      // "Use on every card with this tag" is the explicit second action: the
-      // board default is written, and this card keeps the same value so nothing
-      // changes under the reader.
-      const wide = tags.filter((tag) => tag.boardWide && tag.color !== null);
-      if (wide.length > 0) {
-        const current = await api.tagColors(boardId);
-        const next = { ...current };
-        for (const tag of wide) next[tag.name] = tag.color ?? '';
-        await api.putTagColors(
-          boardId,
-          Object.fromEntries(Object.entries(next).filter(([, color]) => color !== '')),
-        );
-      }
       await queryClient.invalidateQueries({ queryKey: queryKeys.board(boardId) });
+      // A card write can create a board tag row, so the vocabulary refetches too.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.tags(boardId) });
       onSaved();
     },
     onError: (error) => {
@@ -195,6 +189,7 @@ export function CardEditorModal({
         <Field label={t('board.tags.title')} htmlFor={ids.tags}>
           <div id={ids.tags}>
             <TagEditor
+              boardId={boardId}
               tags={tags}
               boardTags={boardTags}
               onChange={setTags}

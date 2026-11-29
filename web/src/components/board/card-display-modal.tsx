@@ -92,7 +92,7 @@ export function CardDisplayModal({
         {card.tags.length > 0 ? (
           <ul className="flex flex-wrap gap-1">
             {card.tags.map((tag) => (
-              <li key={tag.name}>
+              <li key={tag.id}>
                 <TagChip tag={tag} />
               </li>
             ))}

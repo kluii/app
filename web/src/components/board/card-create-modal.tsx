@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { api } from '../../api/client';
-import type { BoardState, Column } from '../../api/types';
+import type { BoardState, Column, Tag } from '../../api/types';
 import { t } from '../../i18n';
 import { queryKeys } from '../../lib/query-client';
 import { Button } from '../ui/button';
@@ -10,7 +10,7 @@ import { Dialog } from '../ui/dialog';
 import { Field } from '../ui/field';
 import { Input, Select, Textarea } from '../ui/input';
 import { errorMessage } from './card-display-modal';
-import { TagEditor, boardTagNames, draftToTags, type TagDraft } from './tag-editor';
+import { TagEditor, draftToTags, type TagDraft } from './tag-editor';
 
 /**
  * Creation is its own modal (docs/features/board-interaction.md §2): the title
@@ -25,11 +25,14 @@ export function CardCreateModal({
   boardId,
   column,
   boardState,
+  boardTags,
   onClose,
 }: {
   boardId: string;
   column: Column;
   boardState: BoardState;
+  /** The board's tags, from the tags query: the editor's picker lists them. */
+  boardTags: Tag[];
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -46,57 +49,21 @@ export function CardCreateModal({
   const [assignee, setAssignee] = useState('');
   const [tags, setTags] = useState<TagDraft[]>([]);
 
-  /**
-   * A tag the board already uses everywhere carries its colour with it: the
-   * board default is what the editor writes when "use on every card" is ticked,
-   * and a new card should not be the one place it is missing.
-   */
-  const tagColors = useQuery({
-    queryKey: queryKeys.tagColors(boardId),
-    queryFn: () => api.tagColors(boardId),
-    staleTime: 60_000,
-  });
-
-  const changeTags = (next: TagDraft[]): void => {
-    const defaults = tagColors.data ?? {};
-    setTags(
-      next.map((tag) =>
-        // The board default fills a tag the card did not have yet; a tag the
-        // actor explicitly cleared ("None") keeps its `color: null`.
-        tag.color === null &&
-        defaults[tag.name] !== undefined &&
-        !tags.some((existing) => existing.name === tag.name)
-          ? { ...tag, color: defaults[tag.name] ?? null }
-          : tag,
-      ),
-    );
-  };
-
   const create = useMutation({
     mutationFn: () =>
       api.createCard(boardId, {
         column: column.id,
         title: title.trim(),
         ...(description.trim() === '' ? {} : { description }),
+        // Names only: the server resolves them against the board's tag rows.
         ...(tags.length === 0 ? {} : { tags: draftToTags(tags) }),
         ...(due === '' ? {} : { due_at: new Date(`${due}T12:00:00`).toISOString() }),
         ...(assignee === '' ? {} : { assignee }),
       }),
     onSuccess: async () => {
-      // "Use on every card with this tag" is the explicit second action: the
-      // board default is written, exactly as the editor does it.
-      const wide = tags.filter((tag) => tag.boardWide && tag.color !== null);
-      if (wide.length > 0) {
-        const current = await api.tagColors(boardId);
-        const next = { ...current };
-        for (const tag of wide) next[tag.name] = tag.color ?? '';
-        await api.putTagColors(
-          boardId,
-          Object.fromEntries(Object.entries(next).filter(([, color]) => color !== '')),
-        );
-        await queryClient.invalidateQueries({ queryKey: queryKeys.tagColors(boardId) });
-      }
       await queryClient.invalidateQueries({ queryKey: queryKeys.board(boardId) });
+      // A card write can create a board tag row, so the vocabulary refetches too.
+      await queryClient.invalidateQueries({ queryKey: queryKeys.tags(boardId) });
       await queryClient.invalidateQueries({ queryKey: queryKeys.activity(boardId) });
       onClose();
     },
@@ -191,9 +158,10 @@ export function CardCreateModal({
         <Field label={t('board.tags.title')} htmlFor={ids.tags}>
           <div id={ids.tags}>
             <TagEditor
+              boardId={boardId}
               tags={tags}
-              boardTags={boardTagNames(boardState.cards)}
-              onChange={changeTags}
+              boardTags={boardTags}
+              onChange={setTags}
               disabled={create.isPending}
             />
           </div>

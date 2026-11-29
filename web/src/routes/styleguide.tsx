@@ -217,13 +217,13 @@ function StyleguidePage() {
           <Chip>{t('styleguide.tag')}</Chip>
         </Cell>
         <Cell state="default">
-          <TagChip tag={{ name: t('styleguide.tag'), color: tagColour }} />
+          <TagChip tag={{ id: 'tag_styleguide', name: t('styleguide.tag'), color: tagColour }} />
         </Cell>
         <Cell state="default">
-          <TagChip tag={{ name: t('styleguide.tag'), color: tagColour }} />
+          <TagChip tag={{ id: 'tag_styleguide', name: t('styleguide.tag'), color: tagColour }} />
         </Cell>
         <Cell state="default">
-          <TagChip tag={{ name: t('styleguide.tag'), color: null }} />
+          <TagChip tag={{ id: 'tag_styleguide_none', name: t('styleguide.tag'), color: null }} />
         </Cell>
       </Section>
 
@@ -238,8 +238,12 @@ function StyleguidePage() {
             <div className="card-plate w-card rounded-key border border-plate bg-plate p-3 text-plate-ink shadow-[var(--shadow-overlay)] outline-2 outline-dashed outline-focus outline-offset-2">
               <p className="line-clamp-3 text-body-sm font-medium">{t('styleguide.value')}</p>
               <span className="mt-2 flex flex-wrap gap-1">
-                <TagChip tag={{ name: t('styleguide.tag'), color: tagColour }} />
-                <TagChip tag={{ name: t('styleguide.tag'), color: null }} />
+                <TagChip
+                  tag={{ id: 'tag_styleguide', name: t('styleguide.tag'), color: tagColour }}
+                />
+                <TagChip
+                  tag={{ id: 'tag_styleguide_none', name: t('styleguide.tag'), color: null }}
+                />
               </span>
             </div>
           </div>
@@ -252,8 +256,8 @@ function StyleguidePage() {
           />
         </Cell>
         <Cell state="default">
-          <TagChip tag={{ name: t('styleguide.tag'), color: tagColour }} />
-          <TagChip tag={{ name: t('styleguide.tag'), color: null }} />
+          <TagChip tag={{ id: 'tag_styleguide', name: t('styleguide.tag'), color: tagColour }} />
+          <TagChip tag={{ id: 'tag_styleguide_none', name: t('styleguide.tag'), color: null }} />
         </Cell>
         <Cell state="default">
           <div className="flex w-full flex-col gap-2 rounded-sm border border-border bg-surface p-4">

@@ -1,227 +1,183 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /**
- * The tag editor of the card panel (K2-14, D-21), in the v1 interaction: a row
- * of chips, one input under it, and — under the input — the colour panel of the
- * chip that was clicked.
+ * The tag editor of the card panel, rebuilt around the board's vocabulary
+ * (docs/api.md §4): the picker lists the board's tags as toggleable chips —
+ * selected is the filled `TagChip`, unselected is the outline — and a search
+ * field filters them by name, so adding an existing tag is one click. A name
+ * the board does not have yet is created inline with a colour and becomes a
+ * board tag immediately.
  *
- * The common action comes first: the input adds a tag on Enter or `,`, and
- * Backspace on an empty input removes the last one. A chip is a real `TagChip`
- * followed by a 16 px `X`; clicking the chip opens its colour panel, where the
- * pill preview carries the draft colour live — five presets, an eyedropper for
- * any hex, and `None` to fall back to the board default. "Use on every card
- * with this tag" stays a second, explicit action: it writes the board default,
- * and the card's own value stops overriding it.
+ * A colour is a board property now: there is no per-card override, no
+ * "use on every card" action, and `TagDraft` carries no colour — the card
+ * write passes names and the server resolves them against the board's rows.
+ * Eight tags per card stays a card-level cap.
  */
-import { useId, useRef, useState } from 'react';
-import { Pipette, X } from 'lucide-react';
-import type { Card, Tag } from '../../api/types';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
+import { api } from '../../api/client';
+import { failureMessage } from '../../lib/api-error';
+import type { Tag } from '../../api/types';
 import { t } from '../../i18n';
-import { normalizeTag, presetPalette } from '../../lib/tag-palette';
+import { normalizeTag } from '../../lib/tag-palette';
+import { queryKeys } from '../../lib/query-client';
 import { Input } from '../ui/input';
 import { TagChip } from './tag-chip';
+import { TagColorControl } from './tag-settings';
 
-export type TagDraft = {
-  name: string;
-  color: string | null;
-  boardWide: boolean;
-};
+/** A tag on the card's draft: the board tag's name, nothing else. */
+export type TagDraft = { name: string };
 
-/** A card carries at most eight tags. */
+/** A card carries at most eight tags — a card-level cap, not a board one. */
 export const MAX_TAGS = 8;
 
 export function TagEditor({
+  boardId,
   tags,
   boardTags,
   onChange,
   disabled,
 }: {
+  boardId: string;
   tags: TagDraft[];
-  /** Every tag name the board already uses, for the input's datalist. */
-  boardTags: string[];
+  /** The board's vocabulary: every tag a card can pick from. */
+  boardTags: Tag[];
   onChange: (tags: TagDraft[]) => void;
   disabled?: boolean;
 }) {
-  const [adding, setAdding] = useState('');
-  const [editing, setEditing] = useState<string | null>(null);
-  const listId = useId();
-  const colorInput = useRef<HTMLInputElement>(null);
-  const presets = presetPalette();
+  const queryClient = useQueryClient();
+  const [query, setQuery] = useState('');
+  const [newName, setNewName] = useState('');
+  const [newColor, setNewColor] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const setAt = (name: string, patch: Partial<TagDraft>): void => {
-    onChange(tags.map((tag) => (tag.name === name ? { ...tag, ...patch } : tag)));
+  const selected = new Set(tags.map((tag) => tag.name));
+  const atCap = tags.length >= MAX_TAGS;
+  const needle = query.trim().toLowerCase();
+  const visible = boardTags.filter((tag) => tag.name.includes(needle));
+
+  const toggle = (name: string): void => {
+    if (selected.has(name)) {
+      onChange(tags.filter((tag) => tag.name !== name));
+    } else if (!atCap) {
+      onChange([...tags, { name }]);
+    }
   };
 
-  /** Empty, duplicate or past eight tags: ignored, the input just clears. */
-  const add = (raw: string): void => {
-    const name = normalizeTag(raw);
-    setAdding('');
-    if (name === null) return;
-    if (tags.some((tag) => tag.name === name)) return;
-    if (tags.length >= MAX_TAGS) return;
-    onChange([...tags, { name, color: null, boardWide: false }]);
+  const create = useMutation({
+    mutationFn: (input: { name: string; color: string | null }) => api.createTag(boardId, input),
+    onSuccess: async (tag) => {
+      setNewColor(null);
+      setError(null);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.tags(boardId) });
+      if (!selected.has(tag.name) && !atCap) onChange([...tags, { name: tag.name }]);
+    },
+    onError: (cause) => setError(failureMessage(cause)),
+  });
+
+  /** A name the board already has is only picked; a new one is created with the chosen colour. */
+  const submitNew = (): void => {
+    const name = normalizeTag(newName);
+    setNewName('');
+    if (name === null || atCap) return;
+    if (selected.has(name)) return;
+    if (boardTags.some((tag) => tag.name === name)) {
+      onChange([...tags, { name }]);
+      return;
+    }
+    create.mutate({ name, color: newColor });
   };
 
-  const remove = (name: string): void => {
-    if (editing === name) setEditing(null);
-    onChange(tags.filter((tag) => tag.name !== name));
-  };
-
-  const editingTag = tags.find((tag) => tag.name === editing) ?? null;
-  const suggestions = boardTags.filter((name) => !tags.some((tag) => tag.name === name));
+  const busy = disabled === true || create.isPending;
 
   return (
     <div className="flex flex-col gap-2" data-testid="tag-editor">
-      {tags.length > 0 ? (
-        <ul className="flex flex-wrap items-center gap-1" data-testid="tag-chips">
-          {tags.map((tag) => (
-            <li key={tag.name} className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => setEditing(editing === tag.name ? null : tag.name)}
-                aria-label={t('board.tags.colorOf', { name: tag.name })}
-                aria-expanded={editing === tag.name}
-                data-testid={`tag-chip-${tag.name}`}
-                className="rounded-key"
-              >
-                <TagChip tag={{ name: tag.name, color: tag.color }} />
-              </button>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => remove(tag.name)}
-                aria-label={t('board.tags.removeNamed', { name: tag.name })}
-                data-testid={`tag-remove-${tag.name}`}
-                className="flex h-4 w-4 items-center justify-center rounded-xs text-ink-muted transition-colors duration-[var(--dur-fast)] hover:bg-surface-2 hover:text-ink"
-              >
-                <X aria-hidden size={12} strokeWidth={1.5} />
-              </button>
-            </li>
-          ))}
+      <Input
+        value={query}
+        aria-label={t('board.tags.search')}
+        placeholder={t('board.tags.search')}
+        data-testid="tag-search"
+        disabled={busy}
+        onChange={(event) => setQuery(event.target.value)}
+        className="font-mono text-mono-sm"
+      />
+
+      {visible.length > 0 ? (
+        <ul className="flex flex-wrap items-center gap-1" data-testid="tag-picker">
+          {visible.map((tag) => {
+            const on = selected.has(tag.name);
+            return (
+              <li key={tag.id}>
+                <button
+                  type="button"
+                  disabled={busy || (!on && atCap)}
+                  aria-pressed={on}
+                  data-testid={`tag-option-${tag.name}`}
+                  onClick={() => toggle(tag.name)}
+                  className="rounded-key"
+                >
+                  {on ? (
+                    <TagChip tag={tag} />
+                  ) : (
+                    <span className="inline-flex h-5 items-center rounded-key border border-border bg-transparent px-2 font-mono text-mono-sm text-ink-muted">
+                      {tag.name}
+                    </span>
+                  )}
+                </button>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
 
-      <Input
-        list={listId}
-        maxLength={32}
-        aria-label={t('board.tags.add')}
-        placeholder={t('board.tags.addPlaceholder')}
-        value={adding}
-        disabled={disabled}
-        onChange={(event) => setAdding(event.target.value)}
-        onKeyDown={(event) => {
-          // Enter must add the tag, not submit the modal's form.
-          if (event.key === 'Enter' || event.key === ',') {
-            event.preventDefault();
-            add(adding);
-          } else if (event.key === 'Backspace' && adding === '') {
-            event.preventDefault();
-            const last = tags[tags.length - 1];
-            if (last) remove(last.name);
-          }
-        }}
-        data-testid="tag-add-input"
-        className="font-mono text-mono-sm"
-      />
-      <datalist id={listId}>
-        {suggestions.map((name) => (
-          <option key={name} value={name} />
-        ))}
-      </datalist>
-
-      {editingTag ? (
-        <div
-          className="flex flex-col gap-2 rounded-sm border border-border bg-surface-2 p-2"
-          data-testid={`tag-panel-${editingTag.name}`}
-        >
-          <span data-testid={`tag-preview-${editingTag.name}`}>
-            <TagChip tag={{ name: editingTag.name, color: editingTag.color }} />
-          </span>
-          <div
-            className="flex flex-wrap items-center gap-1"
-            role="group"
-            aria-label={t('board.tags.color')}
-          >
-            {presets.map((preset) => (
-              <button
-                key={preset.hue}
-                type="button"
-                disabled={disabled}
-                aria-label={preset.hue}
-                aria-pressed={editingTag.color?.toLowerCase() === preset.color.toLowerCase()}
-                data-testid={`swatch-${editingTag.name}-${preset.hue}`}
-                className="h-9 w-9 rounded-sm border border-border"
-                style={{ backgroundColor: preset.color }}
-                onClick={() => setAt(editingTag.name, { color: preset.color })}
-              />
-            ))}
-            {/* The eyedropper opens the native picker; the hidden input carries
-                the chosen hex to the preview live. */}
-            <button
-              type="button"
-              disabled={disabled}
-              aria-label={t('board.tags.customColor')}
-              data-testid={`pipette-${editingTag.name}`}
-              className="flex h-9 w-9 items-center justify-center rounded-sm border border-border text-ink-muted transition-colors duration-[var(--dur-fast)] hover:bg-surface hover:text-ink"
-              onClick={() => colorInput.current?.click()}
-            >
-              <Pipette aria-hidden size={16} strokeWidth={1.5} />
-            </button>
-            <input
-              ref={colorInput}
-              type="color"
-              aria-label={t('board.tags.customColor')}
-              data-testid={`color-input-${editingTag.name}`}
-              className="sr-only"
-              value={editingTag.color ?? presets[0]?.color ?? ''}
-              disabled={disabled}
-              onChange={(event) => setAt(editingTag.name, { color: event.target.value })}
-            />
-            <button
-              type="button"
-              disabled={disabled}
-              aria-pressed={editingTag.color === null}
-              data-testid={`swatch-${editingTag.name}-none`}
-              className="h-9 rounded-sm border border-border px-2 text-body-sm text-ink-muted transition-colors duration-[var(--dur-fast)] hover:bg-surface hover:text-ink"
-              onClick={() => setAt(editingTag.name, { color: null })}
-            >
-              {t('board.tags.none')}
-            </button>
-          </div>
-          <label className="flex items-center gap-2 text-body-sm text-ink-muted">
-            <input
-              type="checkbox"
-              checked={editingTag.boardWide}
-              disabled={disabled}
-              onChange={(event) => setAt(editingTag.name, { boardWide: event.target.checked })}
-              data-testid={`board-wide-${editingTag.name}`}
-            />
-            {t('board.tags.boardWide')}
-          </label>
-        </div>
+      {atCap ? (
+        <p role="status" className="text-body-sm text-ink-subtle" data-testid="tag-cap">
+          {t('board.tags.max')}
+        </p>
       ) : null}
+
+      <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Input
+            value={newName}
+            maxLength={24}
+            placeholder={t('board.tags.addPlaceholder')}
+            aria-label={t('board.tags.panel.create')}
+            data-testid="tag-add-input"
+            disabled={busy}
+            onChange={(event) => setNewName(event.target.value)}
+            onKeyDown={(event) => {
+              // Enter must add the tag, not submit the modal's form.
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                submitNew();
+              }
+            }}
+            className="w-40 font-mono text-mono-sm"
+          />
+          <TagColorControl
+            color={newColor}
+            onChange={setNewColor}
+            disabled={busy}
+            testId="tag-new"
+            label={t('board.tags.color')}
+          />
+        </div>
+        <p className="text-body-sm text-ink-subtle">{t('board.tags.newHint')}</p>
+        {error ? (
+          <p role="alert" className="text-body-sm text-danger">
+            {error}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
 
-/** Every tag name the board already uses, for the input's datalist. */
-export function boardTagNames(cards: Card[]): string[] {
-  return [...new Set(cards.flatMap((card) => card.tags.map((tag) => tag.name)))].sort();
-}
-
 export function tagsToDraft(tags: Tag[]): TagDraft[] {
-  return tags.map((tag) => ({ name: tag.name, color: tag.color, boardWide: false }));
+  return tags.map((tag) => ({ name: tag.name }));
 }
 
-/**
- * The API's tag input, not the DTO: a tag with no colour omits the field. The
- * server rejects `color: null` (`tagInputSchema` accepts a hex or nothing), so
- * sending the DTO shape back was a 400 waiting for the first colourless tag.
- */
-export type TagInput = { name: string; color?: string };
-
-export function draftToTags(drafts: TagDraft[]): TagInput[] {
-  return drafts.map((draft) =>
-    draft.color === null ? { name: draft.name } : { name: draft.name, color: draft.color },
-  );
+/** The API's tag input: names only, the server resolves them against the board's rows. */
+export function draftToTags(drafts: TagDraft[]): string[] {
+  return drafts.map((draft) => draft.name);
 }

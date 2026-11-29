@@ -17,6 +17,17 @@ export function filterCount(filters: Filters): number {
   return (filters.text.trim() === '' ? 0 : 1) + filters.tags.length + filters.assignees.length;
 }
 
+/**
+ * The filter list comes from the board's tags query, so a selected tag whose
+ * name no longer exists — deleted, or renamed in the board panel — is dropped
+ * silently; a renamed tag keeps its selection only while the name still exists.
+ */
+export function pruneFilters(filters: Filters, boardTagNames: string[]): Filters {
+  if (filters.tags.length === 0) return filters;
+  const kept = filters.tags.filter((name) => boardTagNames.includes(name));
+  return kept.length === filters.tags.length ? filters : { ...filters, tags: kept };
+}
+
 /** The assignee key: a member username, or the free label an anonymous actor typed. */
 export function assigneeKey(card: Card): string | null {
   return card.assignee?.username ?? card.assignee_label ?? null;
@@ -48,11 +59,14 @@ export function matches(card: Card, filters: Filters): boolean {
 export function BoardFilters({
   filters,
   onChange,
+  boardTags,
   cards,
   members,
 }: {
   filters: Filters;
   onChange: (next: Filters) => void;
+  /** The board's tag names, from the tags query — not derived from the cards. */
+  boardTags: string[];
   cards: Card[];
   members: Member[];
 }) {
@@ -61,10 +75,7 @@ export function BoardFilters({
   const trigger = useRef<HTMLButtonElement>(null);
   const active = filterCount(filters) > 0;
 
-  const tagOptions = useMemo(
-    () => [...new Set(cards.flatMap((card) => card.tags.map((tag) => tag.name)))].sort(),
-    [cards],
-  );
+  const tagOptions = useMemo(() => [...boardTags].sort(), [boardTags]);
   // One option per assignee key. The key is what the filter matches (a member's
   // username, or the free label an anonymous author typed); the label is what a
   // person reads, so only the member's side carries an at sign.

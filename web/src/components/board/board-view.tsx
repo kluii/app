@@ -2,7 +2,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Copy, Lock, Plus, Settings2 } from 'lucide-react';
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { api, ApiError } from '../../api/client';
 import { failureMessage } from '../../lib/api-error';
 import { cn } from '../../lib/cn';
@@ -20,11 +20,17 @@ import { useToast } from '../ui/toast';
 import { ActivityDialog } from './activity-dialog';
 import { BoardDataDialog } from './board-data-dialog';
 import { DeleteBoardDialog } from './delete-board-dialog';
-import { ActiveFilters, BoardFilters, NO_FILTERS, matches, type Filters } from './board-filters';
+import {
+  ActiveFilters,
+  BoardFilters,
+  NO_FILTERS,
+  matches,
+  pruneFilters,
+  type Filters,
+} from './board-filters';
 import { CardCreateModal } from './card-create-modal';
 import { CardDisplayModal, cardFromState } from './card-display-modal';
 import { CardEditorModal } from './card-editor-modal';
-import { boardTagNames } from './tag-editor';
 import { CardRow } from './card-row';
 import { MembersDialog } from './members-dialog';
 import { ShareDialog } from './share-dialog';
@@ -68,6 +74,20 @@ export function BoardView({ boardId }: { boardId: string }) {
     refetchInterval: live === 'open' ? false : 15_000,
     retry: false,
   });
+
+  // The board's tag vocabulary: the card editors pick from it and the filter
+  // panel lists it, so a rename or a delete lands here first.
+  const boardTags = useQuery({
+    queryKey: queryKeys.tags(boardId),
+    queryFn: () => api.listTags(boardId),
+  });
+  const tagNames = useMemo(
+    () => (boardTags.data?.items ?? []).map((tag) => tag.name),
+    [boardTags.data],
+  );
+  // A filter naming a tag that no longer exists is dropped silently; a
+  // renamed tag keeps its selection only while the name still exists.
+  const effectiveFilters = useMemo(() => pruneFilters(filters, tagNames), [filters, tagNames]);
 
   useEffect(() => {
     const handle = connectBoardStream({
@@ -218,8 +238,9 @@ export function BoardView({ boardId }: { boardId: string }) {
     <BoardFrame
       arrived={arrived}
       boardState={state.data}
-      filters={filters}
+      filters={effectiveFilters}
       onFiltersChange={setFilters}
+      boardTagNames={tagNames}
       onOpenCard={(card) => setComposer({ kind: 'read', cardId: card.id })}
       onAddCard={(columnId) => setComposer({ kind: 'create', columnId })}
       onOpenActivity={() => setActivityOpen(true)}
@@ -254,7 +275,7 @@ export function BoardView({ boardId }: { boardId: string }) {
             boardId={boardId}
             card={composerCard}
             members={state.data.members}
-            boardTags={boardTagNames(state.data.cards)}
+            boardTags={boardTags.data?.items ?? []}
             onSaved={() => setComposer({ kind: 'read', cardId: composerCard.id })}
             onClose={() => setComposer({ kind: 'read', cardId: composerCard.id })}
           />
@@ -265,6 +286,7 @@ export function BoardView({ boardId }: { boardId: string }) {
           boardId={boardId}
           column={createColumn}
           boardState={state.data}
+          boardTags={boardTags.data?.items ?? []}
           onClose={() => setComposer({ kind: 'closed' })}
         />
       ) : null}
@@ -425,6 +447,7 @@ function BoardFrame({
   boardState,
   filters,
   onFiltersChange,
+  boardTagNames,
   onOpenCard,
   onAddCard,
   onOpenActivity,
@@ -448,6 +471,8 @@ function BoardFrame({
   boardState: BoardState;
   filters: Filters;
   onFiltersChange: (next: Filters) => void;
+  /** The board's tag names, from the tags query — the filter list's source. */
+  boardTagNames: string[];
   onOpenCard: (card: Card) => void;
   onAddCard: (columnId: string) => void;
   onOpenActivity: () => void;
@@ -537,6 +562,7 @@ function BoardFrame({
             <BoardFilters
               filters={filters}
               onChange={onFiltersChange}
+              boardTags={boardTagNames}
               cards={cards}
               members={members}
             />

@@ -53,8 +53,12 @@ export function AuthPlate() {
               <MockCard
                 title={t('auth.preview.card.photos')}
                 tags={[
-                  { name: t('auth.preview.tag.photo'), color: 'var(--tag-sky)' },
-                  { name: t('auth.preview.tag.copy'), color: null },
+                  {
+                    id: 'tag_preview_photo',
+                    name: t('auth.preview.tag.photo'),
+                    color: 'var(--tag-sky)',
+                  },
+                  { id: 'tag_preview_copy', name: t('auth.preview.tag.copy'), color: null },
                 ]}
               />
               <MockCard title={t('auth.preview.card.import')} />
@@ -94,7 +98,7 @@ function MockCard({ title, tags }: { title: string; tags?: Tag[] }) {
       {tags && tags.length > 0 ? (
         <span className="flex flex-wrap gap-1">
           {tags.map((tag) => (
-            <TagChip key={tag.name} tag={tag} />
+            <TagChip key={tag.id} tag={tag} />
           ))}
         </span>
       ) : null}
