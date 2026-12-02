@@ -31,7 +31,15 @@ const MARKS: Record<string, string> = {
 /** `Authentik SSO` → `authentik`, `Pocket ID` → `pocketid`. */
 export function markFor(slug: string, name: string): ReactElement {
   const key = slug.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const path = MARKS[key] ?? MARKS[name.toLowerCase().replace(/[^a-z0-9]/g, '')];
+  const byName = name.toLowerCase().replace(/[^a-z0-9]/g, '');
+  // `hasOwn` and not a bare index: an admin can slug a provider `constructor`
+  // or `toString`, and `MARKS[key]` would then read Object.prototype, pass the
+  // undefined guard and hand React a function where a path belongs.
+  const path = Object.hasOwn(MARKS, key)
+    ? MARKS[key]
+    : Object.hasOwn(MARKS, byName)
+      ? MARKS[byName]
+      : undefined;
   if (path === undefined) {
     return <KeyRound aria-hidden="true" size={16} strokeWidth={1.5} />;
   }
