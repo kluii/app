@@ -7,6 +7,7 @@ import { AuthPage } from '../components/auth/auth-page';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { PasswordInput } from '../components/ui/password-input';
 import { t } from '../i18n';
 import { rootRoute } from './root';
 
@@ -22,7 +23,9 @@ export const resetRoute = createRoute({
 
 function ResetPage() {
   const { token } = resetRoute.useSearch();
-  return <AuthPage>{token ? <ConfirmForm token={token} /> : <RequestForm />}</AuthPage>;
+  return (
+    <AuthPage variant="reset">{token ? <ConfirmForm token={token} /> : <RequestForm />}</AuthPage>
+  );
 }
 
 function RequestForm() {
@@ -64,6 +67,7 @@ function RequestForm() {
             autoComplete="email"
             required
             autoFocus
+            className="h-10"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
           />
@@ -127,14 +131,14 @@ function ConfirmForm({ token }: { token: string }) {
           }}
         >
           <Field label={t('auth.reset.newPassword')} htmlFor="reset-password" error={error}>
-            <Input
+            <PasswordInput
               id="reset-password"
-              type="password"
               autoComplete="new-password"
               required
               minLength={12}
               maxLength={256}
               autoFocus
+              className="h-10"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
             />

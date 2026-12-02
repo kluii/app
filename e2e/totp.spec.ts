@@ -72,7 +72,7 @@ async function signUpWithTotp(
 async function signInWithPassword(page: Page, username: string): Promise<void> {
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email or username').fill(username);
-  await page.getByLabel('Password').fill('a-long-passphrase-9');
+  await page.getByLabel('Password', { exact: true }).fill('a-long-passphrase-9');
   await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
@@ -104,7 +104,7 @@ test('the account page reveals the secret and the recovery codes once', async ({
   await page.getByRole('link', { name: 'No account yet? Create one' }).click();
   await page.getByLabel('Email').fill(`panel-${RUN}@klui.test`);
   await page.getByLabel('Username').fill(`panel-user-${RUN}`);
-  await page.getByLabel('Password').fill('a-long-passphrase-9');
+  await page.getByLabel('Password', { exact: true }).fill('a-long-passphrase-9');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Boards' })).toBeVisible();
 

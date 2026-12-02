@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Link, createRoute, useNavigate } from '@tanstack/react-router';
-import { useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '../api/client';
 import { AuthPage } from '../components/auth/auth-page';
+import { AuthProviders } from '../components/auth/provider-buttons';
 import { Button } from '../components/ui/button';
 import { Field } from '../components/ui/field';
 import { Input } from '../components/ui/input';
+import { PasswordInput } from '../components/ui/password-input';
 import { t } from '../i18n';
 import { queryClient, queryKeys } from '../lib/query-client';
 import { rootRoute } from './root';
@@ -32,13 +33,6 @@ function LoginPage() {
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('oidc_error')
       : null;
-
-  const oidcProviders = useQuery({
-    queryKey: queryKeys.oidcProviders,
-    queryFn: api.oidcProviders,
-    retry: false,
-    staleTime: 60_000,
-  });
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -79,7 +73,7 @@ function LoginPage() {
   const needsFactor = factor !== null;
 
   return (
-    <AuthPage>
+    <AuthPage variant="signin">
       <h1 className="font-display text-h1">{t('auth.signIn.title')}</h1>
       <p className="mt-2 text-body-sm text-ink-muted">{t('auth.signIn.subtitle')}</p>
 
@@ -92,7 +86,14 @@ function LoginPage() {
         </p>
       ) : null}
 
-      <form className="mt-8 flex flex-col gap-4" onSubmit={(event) => void submit(event)}>
+      {/* One way in at a time: on the second factor the SSO row would offer a
+          fresh sign-in instead of the code the reader is being asked for. */}
+      {needsFactor ? null : <AuthProviders />}
+
+      <form
+        className={needsFactor ? 'mt-6 flex flex-col gap-4' : 'mt-5 flex flex-col gap-4'}
+        onSubmit={(event) => void submit(event)}
+      >
         <Field label={t('auth.signIn.emailOrUsername')} htmlFor="identifier">
           <Input
             id="identifier"
@@ -101,6 +102,7 @@ function LoginPage() {
             autoFocus={!needsFactor}
             required
             readOnly={needsFactor}
+            className="h-10"
             value={identifier}
             onChange={(event) => setIdentifier(event.target.value)}
           />
@@ -110,13 +112,13 @@ function LoginPage() {
           htmlFor="password"
           error={needsFactor ? null : error}
         >
-          <Input
+          <PasswordInput
             id="password"
             name="password"
-            type="password"
             autoComplete="current-password"
             required
             readOnly={needsFactor}
+            className="h-10"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
           />
@@ -137,6 +139,7 @@ function LoginPage() {
               inputMode={useRecovery ? 'text' : 'numeric'}
               maxLength={useRecovery ? 32 : 6}
               required
+              className="h-10 font-mono"
               value={factor?.value ?? ''}
               onChange={(event) =>
                 setFactor({
@@ -148,29 +151,10 @@ function LoginPage() {
           </Field>
         ) : null}
 
-        <Button type="submit" variant="primary" loading={pending} className="mt-2 h-10 w-full">
+        <Button type="submit" variant="primary" loading={pending} className="mt-1 h-10 w-full">
           {t('auth.signIn.submit')}
         </Button>
       </form>
-
-      {!needsFactor && (oidcProviders.data?.items.length ?? 0) > 0 ? (
-        <div className="mt-6 border-t border-border pt-4">
-          <p className="mb-3 text-center text-body-sm text-ink-muted">
-            {t('oidc.login.orContinue')}
-          </p>
-          <div className="flex flex-col gap-2">
-            {oidcProviders.data?.items.map((provider) => (
-              <a
-                key={provider.slug}
-                href={`/api/v1/auth/oidc/${encodeURIComponent(provider.slug)}/start`}
-                className="flex h-10 w-full items-center justify-center rounded-sm border border-border bg-surface text-label font-medium text-ink transition-colors hover:bg-surface-2"
-              >
-                {t('oidc.login.continueWith', { provider: provider.name })}
-              </a>
-            ))}
-          </div>
-        </div>
-      ) : null}
 
       {needsFactor ? (
         <p className="mt-4 text-center text-body-sm">
@@ -187,18 +171,18 @@ function LoginPage() {
           </button>
         </p>
       ) : (
-        <>
-          <p className="mt-6 text-center text-body-sm text-ink-muted">
+        <div className="mt-8 flex flex-col items-center gap-2 border-t border-border pt-5 text-body-sm">
+          <p className="text-ink-muted">
             <Link to="/signup" className="text-ink underline underline-offset-4">
               {t('auth.signIn.toSignUp')}
             </Link>
           </p>
-          <p className="mt-2 text-center text-body-sm">
-            <Link to="/reset" className="text-ink underline underline-offset-4">
+          <p>
+            <Link to="/reset" className="text-ink-muted underline underline-offset-4">
               {t('auth.signIn.forgot')}
             </Link>
           </p>
-        </>
+        </div>
       )}
     </AuthPage>
   );

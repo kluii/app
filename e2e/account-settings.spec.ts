@@ -11,7 +11,7 @@ test('revoking the current session in /settings signs out immediately (K5-08)', 
   await page.goto('/signup', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill(`${username}@klui.test`);
   await page.getByLabel('Username').fill(username);
-  await page.getByLabel('Password').fill('a-long-passphrase-9');
+  await page.getByLabel('Password', { exact: true }).fill('a-long-passphrase-9');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Boards' })).toBeVisible();
 

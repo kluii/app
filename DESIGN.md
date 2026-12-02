@@ -135,7 +135,7 @@ Newsreader for `h1` (32) and `h2` (24); Inter for `h3` (16), `body` (16), `body-
   rem-derived step would render 56 as 52.5. A named size beats an arbitrary value; `.5` steps do not exist.
 - A column sizes to its content and aligns to the top of the rail (`items-start`); a sparse column never stretches to its tallest
   neighbour. The board page scrolls as one document — its header and bar scroll away with the columns — and only the rail scrolls sideways, under the tallest column.
-- Breakpoints 390 / 640 (a dialog becomes a bottom sheet) / 768 / 1024 (the auth plate appears) / 1440.
+- Breakpoints 390 / 640 (a dialog becomes a bottom sheet) / 768 / 1024 (the auth card becomes two panes) / 1440.
 
 ## 5. Surfaces and depth
 
@@ -192,6 +192,14 @@ never at a call site.
 - **Empty slot.** One shared component: a dashed 1 px `--border-strong` box, an `h3`, a `body-sm`, at most one action,
   **left-aligned**, no illustration. It is the same device as the dashes left by a held card.
 - **Toast.** Bottom-left on `--surface-raised`, one at a time, one action at most.
+- **Password field.** `Input` plus a 32 px reveal button inside the field's right inset: a sibling of the input, never a child
+  (`aria-pressed` and a label that names the action). Every password field in the app — sign in, sign up, reset — is this one.
+- **Auth card.** One bordered `--surface` panel, at most `--size-auth` (1040) wide, centred on the canvas, two panes from 1024 px.
+  The plate pane carries the wordmark, a mono eyebrow, the serif line and either the three steps of a new account (sign up:
+  each step an icon in a bordered square, the current one inverted) or a 16:10 crop of the board (sign in, reset) whose third
+  column runs past the frame. The form pane holds 400 px of column: the title, the instance's OIDC providers as full-width
+  buttons with the vendor's mark above an `or`, then the fields. Below 1024 px the plate is dropped, the wordmark moves into the
+  form pane, and the card is the page.
 
 ## 8. The board
 
@@ -232,14 +240,15 @@ link says it lets anyone read the board — and every number displayed is greppa
 
 - Text ≥ 4.5:1 and control boundaries ≥ 3:1 in both themes, measured in `contrast.test.ts`. Keyboard: every control in DOM order
   with a 2 px `--focus` ring at a 2 px offset; dialogs trap and restore focus; `Space` lifts, arrows move, `Space` drops, `Esc`
-  cancels. The auth plate is `aria-hidden` with no focusable descendant, and its caption carries the meaning.
+  cancels. The auth card's board mock is `aria-hidden` with no focusable descendant, and its caption carries the meaning;
+  the plate pane itself is real copy and stays readable.
 - Done is a tick and a strikethrough, never a tint. `<html lang>` follows the locale, `dir` is `ltr`, the skip link comes first.
 
 ## 13. Assets and identity
 
 `web/src/assets/klui-logo-white.png` and `klui-logo-black.png`: the file name is the ink, not the theme — white for the dark
-ground, black for the light one. The shell draws it at **24 px at every width**; the auth plate prints the black one on the
-parchment mat. An admin may swap the wordmark and instance name (K5-01).
+ground, black for the light one. The shell draws it at **24 px at every width**; the auth card prints the black one on the
+parchment pane. An admin may swap the wordmark and instance name (K5-01).
 
 ## 14. Loading, empty and error states
 
@@ -273,7 +282,7 @@ the token wins over both documents.
 | Dark inks | `#F5F5F5` / `#A3A3A3` / `#8C8C8C` | same | identical |
 | Light theme | refused (one theme) | neutral `#F5F5F4` …; inks from the plate | app only |
 | Plate | `#E9E5DD`, ink `#14120F`, legend `#5F5A52`, one per page, flat | same tokens; inverted in light; one per screen; `.card-plate` scope | identical + adapted use |
-| Plate usage | a mat holding the board mock | the auth mat **and** a card being held | adapted |
+| Plate usage | a mat holding the board mock | the auth pane **and** a card being held | adapted |
 | Three voices | Newsreader / Inter / JetBrains Mono, same `woff2` | same | identical |
 | Serif | ≥ 24 px, weight 400, −0.015 to −0.025 em | `h1` 32, `h2` 24 | identical |
 | Sans tracking | 0.02 / 0.04 / 0.05 em, tokens | same tokens | identical |

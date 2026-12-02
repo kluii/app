@@ -114,6 +114,8 @@
 
   /* geometry (DESIGN.md §4): the off-scale sizes the app needs */
   --size-column: 288px;
+  /* the auth card: one panel, two panes, centred on the canvas */
+  --size-auth: 1040px;
   /* 288 − 2 of column border − 16 of column padding: the card fills the well */
   --size-card: 270px;
   --size-dialog: 560px;
@@ -244,6 +246,8 @@
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 
   --container-content: var(--size-content);
+  /* max-w-auth: the auth card's ceiling */
+  --container-auth: var(--size-auth);
 
   /* Type scale (§3): text-h1 … text-mono-sm. Family is a utility
      (`font-display`), because a Tailwind text token cannot carry one. */

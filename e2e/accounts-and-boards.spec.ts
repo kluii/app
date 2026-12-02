@@ -20,7 +20,7 @@ async function signUp(page: Page, input: { email: string; username: string }): P
 
   await page.getByLabel('Email').fill(input.email);
   await page.getByLabel('Username').fill(input.username);
-  await page.getByLabel('Password').fill(PASSWORD);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await page.getByRole('button', { name: 'Create account' }).click();
 
   await expect(page.getByRole('heading', { level: 1, name: 'Boards' })).toBeVisible();

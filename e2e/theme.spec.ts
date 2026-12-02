@@ -63,7 +63,7 @@ test('the interface block in Settings switches the theme and the language', asyn
   await page.goto('/signup', { waitUntil: 'domcontentloaded' });
   await page.getByLabel('Email').fill(`interface-${run}@klui.test`);
   await page.getByLabel('Username').fill(`interface-${run}`);
-  await page.getByLabel('Password').fill('a-long-passphrase-9');
+  await page.getByLabel('Password', { exact: true }).fill('a-long-passphrase-9');
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Boards' })).toBeVisible();
 
